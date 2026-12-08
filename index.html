@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest-q.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-q.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="1TFTY">
@@ -456,14 +456,14 @@ window.addEventListener('appinstalled',()=>{installEvt=null;try{localStorage.set
 const a2hsHidden=()=>{try{return localStorage.getItem('a2hsHide')==='1'}catch{return false}};
 const SHARE='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
 function a2hsBanner(){if(isStandalone()||a2hsHidden())return'';
- return `<div class="a2hs"><span class="a2i"><img src="icon-192.png" alt=""></span><span class="sp"><b>앱처럼 쓰기</b><br><span class="mut sm-t">홈 화면에 추가해 보세요</span></span>${installEvt?'<button type="button" class="btn sm pri" data-a="install">설치</button>':'<button type="button" class="btn sm pri" data-a="a2hs">방법 보기</button>'}<button type="button" class="btn sm" data-a="a2hsHide" aria-label="안내 닫기">✕</button></div>`}
+ return `<div class="a2hs"><span class="a2i"><img src="icon-q-192.png" alt=""></span><span class="sp"><b>앱처럼 쓰기</b><br><span class="mut sm-t">홈 화면에 추가해 보세요</span></span>${installEvt?'<button type="button" class="btn sm pri" data-a="install">설치</button>':'<button type="button" class="btn sm pri" data-a="a2hs">방법 보기</button>'}<button type="button" class="btn sm" data-a="a2hsHide" aria-label="안내 닫기">✕</button></div>`}
 function a2hsModal(){const pf=platform();
  const step=(n,t)=>`<li><span class="stepn">${n}</span><span>${t}</span></li>`;
  const ios=`<h3 class="sec">아이폰 · 아이패드</h3><ol class="steps">${step(1,'<b>사파리(Safari)</b>로 이 사이트를 여세요. 카카오톡이나 다른 앱 안에서 열렸다면 오른쪽 아래 메뉴에서 <b>Safari로 열기</b>를 누르세요.')}${step(2,`화면 아래(또는 위)의 <b>공유 버튼</b> ${SHARE} 을 누르세요.`)}${step(3,'목록을 아래로 내려 <b>홈 화면에 추가</b>를 누르세요.')}${step(4,'오른쪽 위 <b>추가</b>를 누르면 홈 화면에 1TFTY 아이콘이 생겨요.')}</ol>`;
  const and=`<h3 class="sec">안드로이드</h3><ol class="steps">${step(1,'<b>크롬(Chrome)</b>으로 이 사이트를 여세요. 카카오톡 안에서 열렸다면 오른쪽 위 메뉴에서 <b>다른 브라우저로 열기</b>를 누르세요.')}${step(2,'오른쪽 위 <b>⋮</b> 메뉴를 누르세요.')}${step(3,'<b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누르세요.')}${step(4,'<b>설치</b> 또는 <b>추가</b>를 누르면 아이콘이 생겨요.')}</ol>`;
  const desk=`<h3 class="sec">컴퓨터 (크롬 · 엣지)</h3><ol class="steps">${step(1,'주소창 오른쪽 끝의 <b>설치 아이콘</b>(모니터 모양)을 누르거나, <b>⋮ 메뉴 → 1TFTY 설치</b>를 누르세요.')}${step(2,'<b>설치</b>를 누르면 바탕화면과 시작 메뉴에 앱이 생겨요.')}</ol>`;
  const order=pf==='ios'?[ios,and,desk]:pf==='android'?[and,ios,desk]:[desk,ios,and];
- modal(`<div class="row"><span class="a2i"><img src="icon-192.png" alt=""></span><span class="sp"><h2>홈 화면에 추가하기</h2><span class="mut sm-t">한 번만 해 두면 앱처럼 바로 열 수 있어요.</span></span></div>
+ modal(`<div class="row"><span class="a2i"><img src="icon-q-192.png" alt=""></span><span class="sp"><h2>홈 화면에 추가하기</h2><span class="mut sm-t">한 번만 해 두면 앱처럼 바로 열 수 있어요.</span></span></div>
 ${installEvt?'<button type="button" class="btn pri" data-a="install" style="width:100%;margin-top:16px">지금 바로 설치하기</button>':''}
 ${isStandalone()?'<p class="sm-t" style="margin:14px 0 0"><b>지금 앱으로 열려 있어요.</b> 이미 홈 화면에 추가돼 있어요.</p>':''}
 ${order[0]}<details class="more-pf"><summary>다른 기기에서 하는 방법</summary>${order[1]}${order[2]}</details>
