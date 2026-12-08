@@ -196,6 +196,11 @@ a.card{color:inherit;text-decoration:none;transition:transform .15s,border-color
 @keyframes cyc{0%{opacity:1}3.704%,100%{opacity:0}}
 @keyframes rattle{0%{transform:translate(-3px,1px) rotate(-8deg)}25%{transform:translate(2px,-2px) rotate(6deg)}50%{transform:translate(3px,1px) rotate(9deg)}75%{transform:translate(-2px,-1px) rotate(-5deg)}100%{transform:translate(-3px,1px) rotate(-8deg)}}
 @media (prefers-reduced-motion:reduce){.emo span:first-child{opacity:1}}
+.a2hs{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:0 0 20px;border:1px solid var(--line);background:var(--card)}
+.a2i{width:44px;height:44px;flex:none;overflow:hidden;border-radius:10px!important;background:#000}.a2i img{width:100%;height:100%;display:block}
+.steps{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}.steps li{display:flex;gap:12px;align-items:flex-start;line-height:1.55}
+.stepn{flex:none;width:26px;height:26px;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:800;font-size:13px}
+.more-pf{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.more-pf summary{cursor:pointer;font-weight:650;color:var(--mut);min-height:36px;display:flex;align-items:center}
 .sws{display:flex;flex-wrap:wrap;gap:8px}.sws label{position:relative;cursor:pointer}.sws input{position:absolute;opacity:0;width:1px;height:1px}
 .sws span{display:grid;place-items:center;width:32px;height:32px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:11px;font-weight:700}
 .sws .auto span{width:auto;padding:0 10px;background:var(--card)}
@@ -401,7 +406,7 @@ function squareImg(file,size){return new Promise((res,rej)=>{const url=URL.creat
  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('img'))};img.src=url})}
 function moreSheet(){const r=route().r,pn=pendN();
  modal(`<div class="row">${av(S.me,'lg')}<span class="sp"><b>${esc(nameOf(S.me))}</b><br><span class="mut sm-t">${esc(S.members[S.me]?.role||'')}${S.admin?' · 관리자':''}</span></span><button type="button" class="btn sm" data-a="profile">프로필 편집</button></div>
-<nav class="menu" aria-label="더보기">${MORE.map(([k,l])=>`<a href="#${k}" data-a="go" data-h="${k}" class="${r===k?'on':''}"><span class="ic">${ico(k)}</span><span class="sp">${l}</span>${k==='members'&&pn?`<span class="badge">${pn}</span>`:''}</a>`).join('')}</nav>
+<nav class="menu" aria-label="더보기">${isStandalone()?'':`<a href="#home" data-a="a2hsGo"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6M9 11h6"/></svg></span><span class="sp">홈 화면에 추가하기</span></a>`}${MORE.map(([k,l])=>`<a href="#${k}" data-a="go" data-h="${k}" class="${r===k?'on':''}"><span class="ic">${ico(k)}</span><span class="sp">${l}</span>${k==='members'&&pn?`<span class="badge">${pn}</span>`:''}</a>`).join('')}</nav>
 <div class="row" style="border-top:1px solid var(--line);padding-top:14px"><b class="sp">다크 모드</b>${skinBtns()}</div>
 <div class="row" style="padding-top:14px"><span class="mut sm-t sp">${esc(S.email||'')}</span><button type="button" class="btn sm" data-a="logout">로그아웃</button></div>`)}
 function route(){const h=location.hash.slice(1)||'home';if(h.startsWith('project-'))return{r:'project',id:h.slice(8)};return{r:h}}
@@ -446,11 +451,30 @@ function signupView(){return `<div class="gatebox"><i class="logo big" role="img
 <div style="margin-top:20px"><button class="btn pri" style="width:100%">가입 신청</button></div></form></div>`}
 
 /* ---------- home ---------- */
+const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch{return false}};
+const platform=()=>{const u=navigator.userAgent||'';if(/iphone|ipad|ipod/i.test(u)||(/macintosh/i.test(u)&&navigator.maxTouchPoints>1))return'ios';if(/android/i.test(u))return'android';return'desktop'};
+let installEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;sched()});
+window.addEventListener('appinstalled',()=>{installEvt=null;try{localStorage.setItem('a2hsHide','1')}catch{}sched()});
+const a2hsHidden=()=>{try{return localStorage.getItem('a2hsHide')==='1'}catch{return false}};
+const SHARE='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+function a2hsBanner(){if(isStandalone()||a2hsHidden())return'';
+ return `<div class="a2hs"><span class="a2i"><img src="icon-192.png" alt=""></span><span class="sp"><b>앱처럼 쓰기</b><br><span class="mut sm-t">홈 화면에 추가해 보세요</span></span>${installEvt?'<button type="button" class="btn sm pri" data-a="install">설치</button>':'<button type="button" class="btn sm pri" data-a="a2hs">방법 보기</button>'}<button type="button" class="btn sm" data-a="a2hsHide" aria-label="안내 닫기">✕</button></div>`}
+function a2hsModal(){const pf=platform();
+ const step=(n,t)=>`<li><span class="stepn">${n}</span><span>${t}</span></li>`;
+ const ios=`<h3 class="sec">아이폰 · 아이패드</h3><ol class="steps">${step(1,'<b>사파리(Safari)</b>로 이 사이트를 여세요. 카카오톡이나 다른 앱 안에서 열렸다면 오른쪽 아래 메뉴에서 <b>Safari로 열기</b>를 누르세요.')}${step(2,`화면 아래(또는 위)의 <b>공유 버튼</b> ${SHARE} 을 누르세요.`)}${step(3,'목록을 아래로 내려 <b>홈 화면에 추가</b>를 누르세요.')}${step(4,'오른쪽 위 <b>추가</b>를 누르면 홈 화면에 1TFTY 아이콘이 생겨요.')}</ol>`;
+ const and=`<h3 class="sec">안드로이드</h3><ol class="steps">${step(1,'<b>크롬(Chrome)</b>으로 이 사이트를 여세요. 카카오톡 안에서 열렸다면 오른쪽 위 메뉴에서 <b>다른 브라우저로 열기</b>를 누르세요.')}${step(2,'오른쪽 위 <b>⋮</b> 메뉴를 누르세요.')}${step(3,'<b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누르세요.')}${step(4,'<b>설치</b> 또는 <b>추가</b>를 누르면 아이콘이 생겨요.')}</ol>`;
+ const desk=`<h3 class="sec">컴퓨터 (크롬 · 엣지)</h3><ol class="steps">${step(1,'주소창 오른쪽 끝의 <b>설치 아이콘</b>(모니터 모양)을 누르거나, <b>⋮ 메뉴 → 1TFTY 설치</b>를 누르세요.')}${step(2,'<b>설치</b>를 누르면 바탕화면과 시작 메뉴에 앱이 생겨요.')}</ol>`;
+ const order=pf==='ios'?[ios,and,desk]:pf==='android'?[and,ios,desk]:[desk,ios,and];
+ modal(`<div class="row"><span class="a2i"><img src="icon-192.png" alt=""></span><span class="sp"><h2>홈 화면에 추가하기</h2><span class="mut sm-t">한 번만 해 두면 앱처럼 바로 열 수 있어요.</span></span></div>
+${installEvt?'<button type="button" class="btn pri" data-a="install" style="width:100%;margin-top:16px">지금 바로 설치하기</button>':''}
+${isStandalone()?'<p class="sm-t" style="margin:14px 0 0"><b>지금 앱으로 열려 있어요.</b> 이미 홈 화면에 추가돼 있어요.</p>':''}
+${order[0]}<details class="more-pf"><summary>다른 기기에서 하는 방법</summary>${order[1]}${order[2]}</details>
+<div class="act"><button class="btn pri" type="button" data-a="close">확인</button></div>`)}
 function home(){
  const mine=myTasks().filter(t=>t.status!=='done').sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1);
  const wk=ymd(new Date(Date.now()+7*864e5)),soon=mine.filter(t=>t.due&&t.due<=wk).length;
  const evs=allEv().filter(e=>e.date>=today()).sort((a,b)=>(a.date+(a.start||''))<(b.date+(b.start||''))?-1:1).slice(0,6);
- return `<div class="head"><div><p class="mut" style="margin:0 0 4px;font-weight:600">${fmtD(today())} ${'일월화수목금토'[new Date().getDay()]}요일</p><h1>${esc(nameOf(S.me))}님, 안녕하세요</h1></div></div>
+ return `${a2hsBanner()}<div class="head"><div><p class="mut" style="margin:0 0 4px;font-weight:600">${fmtD(today())} ${'일월화수목금토'[new Date().getDay()]}요일</p><h1>${esc(nameOf(S.me))}님, 안녕하세요</h1></div></div>
 <div class="grid g4" style="margin-bottom:20px">
 <a class="card stat" href="#tasks"><span class="ic">${ico('tasks')}</span><b>${mine.length}</b><span>남은 내 할 일</span></a>
 <div class="card stat"><span class="ic" style="${soon?'background:color-mix(in srgb,var(--red) 22%,transparent)':''}">${ico('calendar')}</span><b style="color:${soon?'var(--red)':'inherit'}">${soon}</b><span>7일 안에 마감</span></div>
@@ -722,6 +746,9 @@ const A={
  calShow:b=>{S.calShow={...S.calShow,[b.dataset.k]:!S.calShow[b.dataset.k]};try{localStorage.setItem('calShow',JSON.stringify(S.calShow))}catch{}render()},
  dark:b=>{S.skin=S.skin==='mono'?'light':'mono';document.documentElement.dataset.skin=S.skin;try{localStorage.setItem('skin',S.skin)}catch{}render();if(b.closest('#modal'))moreSheet()},
  more:moreSheet,
+ a2hs:a2hsModal, a2hsGo:()=>a2hsModal(),
+ a2hsHide:()=>{try{localStorage.setItem('a2hsHide','1')}catch{}render();toast('더보기 메뉴에서 언제든 다시 볼 수 있어요')},
+ install:async()=>{if(!installEvt){a2hsModal();return}const e=installEvt;installEvt=null;closeModal();try{await e.prompt();const r=await e.userChoice;if(r?.outcome==='accepted')toast('설치했어요! 홈 화면에서 1TFTY를 찾아 보세요')}catch(err){console.warn(err)}render()},
  authMode:b=>{S.authMode=b.dataset.k;S.authMsg='';render()},
  logout:()=>ask('로그아웃할까요?',async()=>{await FB.signOut();location.reload()}),
  setRole:b=>{const u=b.dataset.id,a=S.approvals[u]||{};w(()=>S.db.doc('approvals/'+u).set({...a,status:'approved',role:a.role==='admin'?'':'admin',by:S.me,at:Date.now()}))},
