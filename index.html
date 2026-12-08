@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1TFTY</title>
+<meta name="claude:search" content="1TFTY 공동체가 회의와 프로젝트를 함께 관리하는 협업 앱. 가입 후 관리자 승인을 받으면 프로젝트 생성과 권한 설정, 업무 할당과 진행상황 보드, 내 할 일 모아보기, 공유 캘린더, 개인·단체 채팅, 회의록, 자료실, 월례회 보고서, 건의함을 쓸 수 있고, 글을 쓸 때 굵게·기울임 같은 서식과 사진·파일을 본문 중간에 넣을 수 있습니다. 화이트 화면과 다크 네이비 화면을 스위치로 바꿀 수 있고, 선과 역 모양으로 메뉴와 진행률을 보여줍니다. 노션, 아사나, 슬랙을 합친 그룹웨어와 비슷합니다.">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 차분하고 실용적인 업무 도구, 군더더기 없는 말투
+   IDEA: 휴대폰 앱처럼 위쪽 앱바와 아래쪽 떠 있는 탭바, 프로젝트는 노선, 진행률은 달린 거리
+   PICTURE: 왼쪽 세로 노선 내비게이션과 프로젝트별 컬러 노선 진행 바
+   COLOUR and TYPE: 흰 바탕·검정 글씨, 노선색 빨강·파랑·노랑·초록 / Figtree 800 + Noto Sans KR
+   LAYOUT: 상단 앱바 + 가운데 1040px 콘텐츠 + 하단 탭바, 작은 화면에선 모달이 아래에서 올라오는 시트 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mut:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e4e7ec,#262c35);--card:light-dark(#f5f6f8,#161b22);--field:light-dark(#fff,#0f1319);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a;--teal:#0d9488;--pink:#d6336c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{--onacc:#fff;--rad:14px;--shadow:none}
+:root[data-skin=light]{color-scheme:light;--bg:#ffffff;--ink:#111111;--mut:#6b6b6b;--line:#e6e6e6;--card:#ffffff;--field:#ffffff;--blue:#111111;--red:#f28b9f;--amber:#f6d27a;--green:#9fd9bd;--onacc:#ffffff;--rad:0px;--shadow:none}
+:root[data-skin=mono]{color-scheme:dark;--bg:#000000;--ink:#f2f2f2;--mut:#8f8f8f;--line:#262626;--card:#0f0f0f;--field:#0a0a0a;--blue:#f2f2f2;--red:#f28b9f;--amber:#f6d27a;--green:#9fd9bd;--onacc:#000000;--rad:0px;--shadow:none}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;font:16px/1.6 Figtree,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.15;margin:0;text-wrap:balance}h1{font-size:clamp(26px,4vw,36px)}h2{font-size:20px}h3{font-size:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;white-space:nowrap}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}.btn.sm{min-height:34px;padding:0 10px;font-size:14px}.btn.dan{color:var(--red)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);font-size:16px}
+textarea{min-height:110px;resize:vertical}label.f{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+.mut{color:var(--mut)}.sm-t{font-size:14px}.nowrap{white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;height:60px;padding:0 max(4vw,16px);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{font-weight:800;font-size:19px;display:flex;align-items:center;gap:9px;color:inherit;text-decoration:none;letter-spacing:.02em}
+.logo{display:inline-block;flex:none;width:64px;height:23px;background:var(--ink);-webkit-mask:url(logo.png) center/contain no-repeat;mask:url(logo.png) center/contain no-repeat}.logo.big{width:150px;height:54px;margin:0 0 28px}
+.me{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}.me .av{width:32px;height:32px;font-size:14px}
+.seg{display:inline-flex;padding:3px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+.seg button{min-height:32px;padding:0 12px;border-radius:99px;border:0;background:none;font-weight:700;font-size:13px;cursor:pointer;color:var(--mut)}.seg button.on{background:var(--ink);color:var(--bg)}
+.sw{position:relative;width:54px;height:32px;flex:none;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer;padding:0}.sw .knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;transition:transform .22s}.sw .knob svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.sw[aria-checked=true]{background:color-mix(in srgb,var(--blue) 25%,var(--card))}.sw[aria-checked=true] .knob{transform:translateX(22px);background:var(--blue);color:var(--onacc)}
+main{max-width:1040px;margin:0 auto;padding:28px max(4vw,16px) 128px;width:100%}
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));z-index:15;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:min(560px,calc(100% - 20px));padding:6px;background:color-mix(in srgb,var(--card) 86%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:24px;box-shadow:0 12px 34px rgba(20,10,60,.14)}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;border-radius:18px;color:var(--mut);text-decoration:none;font:600 12px/1.2 inherit;border:0;background:none;cursor:pointer;white-space:nowrap}
+.tab svg,.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab:hover{color:var(--ink)}.tab.on{color:var(--ink);background:color-mix(in srgb,var(--blue) 20%,transparent)}
+.tab .badge{position:absolute;top:5px;left:calc(50% + 5px);margin:0}
+.badge{margin-left:auto;background:var(--red);color:var(--onacc);font-size:11px;font-weight:800;border-radius:99px;padding:1px 6px;line-height:1.5}
+.gate .top,.gate .tabbar{display:none}
+.av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}.av.lg{width:48px;height:48px;font-size:18px}.av.xl{width:84px;height:84px;font-size:30px}
+.menu{display:grid;gap:4px;margin:8px 0}.menu a{display:flex;align-items:center;gap:14px;min-height:58px;padding:0 10px;border-radius:16px;color:inherit;text-decoration:none;font-weight:700;font-size:16px}.menu a:hover,.menu a.on{background:var(--card)}
+.ic{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--blue) 16%,transparent);flex:none}
+@media(max-width:600px){.me>span:not(.av){display:none}.top{height:56px}main{padding-top:20px}}
+</style>
+<header class="top" id="top"><a class="brand" href="#home" aria-label="1TFTY 홈"><i class="logo" aria-hidden="true"></i><span>1TFTY</span></a><span class="sp"></span><div id="topr" class="row" style="flex-wrap:nowrap"></div></header>
+<main id="main"><p class="mut">불러오는 중…</p></main>
+<nav class="tabbar" id="nav" aria-label="메뉴"></nav>
+
+<style>
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:24px}
+.grid{display:grid;gap:16px}.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.card{background:var(--card);border-radius:14px;padding:18px}
+.stat b{display:block;font-size:clamp(30px,4vw,40px);font-weight:800;line-height:1.1}.stat span{font-size:14px;color:var(--mut)}
+.list{list-style:none;margin:0;padding:0}.list li{display:flex;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}.list li:last-child{border-bottom:0}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.empty{padding:28px;text-align:center;color:var(--mut);border:1.5px dashed var(--line);border-radius:14px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--ink);white-space:nowrap}
+.chip button{border:0;background:none;padding:0 0 0 2px;cursor:pointer;font-size:14px;line-height:1}
+.st{font-size:13px;font-weight:700;border-radius:8px;min-height:34px;padding:4px 8px;width:auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}.tabs button{min-height:38px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:none;cursor:pointer;font-weight:600}.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.track{position:relative;height:8px;border-radius:4px;background:var(--line);margin:14px 6px 6px}.track>i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.track::before,.track::after{content:"";position:absolute;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--bg);border:4px solid var(--c)}.track::before{left:-8px;background:var(--c)}.track::after{right:-8px}
+.pcard{cursor:pointer;border-top:6px solid var(--c);text-decoration:none;color:inherit;display:block}.pcard:hover{outline:2px solid var(--c)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sp{flex:1}
+.card,.col,.clist,.modal{border-radius:var(--rad);box-shadow:var(--shadow)}.task{border-radius:calc(var(--rad) - 4px)}.btn,.tabs button{transition:background .15s}
+.tabs button.on .mut{color:inherit;opacity:.7}.fbar{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.fbar button{flex:none}.fbar .fadd{border-style:dashed}
+.pwrap{display:flex;flex-direction:column;gap:6px}.pwrap .mv{align-self:flex-start}.clist .fbar{margin:2px 2px 8px}.clist .fbar button{min-height:32px;padding:0 10px;font-size:13px}
+</style>
+
+<style>
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:980px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.board{grid-template-columns:1fr}}
+.col{background:var(--card);border-radius:14px;padding:12px;min-height:120px}.col h3{display:flex;align-items:center;gap:8px;margin:2px 4px 10px;font-size:15px}
+.task{background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.task .t{font-weight:600;cursor:pointer;background:none;border:0;padding:0;text-align:left;width:100%}
+.task .m{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px}
+.qa{display:grid;grid-template-columns:minmax(0,1fr) 160px auto;gap:8px;position:relative}@media(max-width:600px){.qa{grid-template-columns:1fr 1fr}.qa>input:first-child{grid-column:1/-1}}
+.mention{position:absolute;left:0;top:48px;z-index:4;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);min-width:220px;padding:6px;list-style:none;margin:0}
+.mention li{padding:10px 12px;border-radius:8px;cursor:pointer}.mention li.on,.mention li:hover{background:var(--card)}
+</style>
+
+<style>
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.cal>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-height:104px;padding:6px;cursor:pointer;font-size:13px}
+.cal .wd{min-height:auto;font-weight:700;text-align:center;cursor:default;padding:8px 0;color:var(--mut)}
+.cal .o{opacity:.4}.cal .sel{background:var(--card)}.cal .n{font-weight:800}.cal .td .n{background:var(--red);color:var(--onacc);border-radius:99px;padding:0 7px}
+.ev{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:4px solid var(--c);padding:1px 5px;margin-top:3px;border-radius:3px;background:color-mix(in srgb,var(--c) 12%,transparent)}
+@media(max-width:600px){.cal>div{min-height:54px;padding:4px}.ev{font-size:0;height:6px;padding:0;border-left-width:0;background:var(--c);margin-top:3px}}
+</style>
+
+<style>
+.chat{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;height:calc(100dvh - 290px);min-height:440px}
+.clist{overflow:auto;background:var(--card);border-radius:14px;padding:8px}
+.citem{display:flex;gap:10px;align-items:center;padding:10px;border-radius:10px;cursor:pointer;border:0;background:none;width:100%;text-align:left}.citem.on,.citem:hover{background:var(--bg)}
+.av{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;color:var(--onacc);font-size:15px}
+.pane{display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
+.msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:78%;align-self:flex-start}.msg.me{align-self:flex-end;text-align:right}
+.msg .b{display:inline-block;text-align:left;background:var(--card);padding:9px 13px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}.msg.me .b{background:var(--blue);color:var(--onacc)}
+.msg small{display:block;font-size:12px;color:var(--mut);margin:2px 4px}
+.send{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+@media(max-width:760px){.chat{grid-template-columns:1fr;height:auto}.clist{max-height:220px}.pane{height:65vh}}
+</style>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,12,16,.45);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:5vh 12px;z-index:20;overflow:auto}.ov.on{display:flex}
+.modal{background:var(--bg);border-radius:20px;width:min(620px,100%);padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+@media(max-width:600px){.ov{align-items:flex-end;padding:0;overflow:hidden}.modal{border-radius:24px 24px 0 0!important;max-height:92dvh;overflow:auto;padding:18px 18px calc(22px + env(safe-area-inset-bottom));animation:up .22s ease-out}.modal::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:-6px auto 12px}}
+@keyframes up{from{transform:translateY(40px);opacity:.6}}
+.modal .act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:20px}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;max-height:220px;overflow:auto;border:1.5px solid var(--line);border-radius:10px;padding:8px}
+.picks label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:15px;cursor:pointer}.picks input{width:18px;min-height:18px;height:18px}
+.acc{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.prose{white-space:pre-wrap;overflow-wrap:anywhere}.sec{margin-top:14px}.sec h3{font-size:14px;color:var(--mut);margin-bottom:4px}
+.toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:30;display:none;font-weight:600}
+.gatebox{max-width:460px;margin:8vh auto}
+.gatebox .art{display:flex;align-items:center;margin:0 0 28px}.gatebox .art i{flex:1;height:8px}.gatebox .art b{width:22px;height:22px;border-radius:50%;border:6px solid;background:var(--bg);flex:none}
+.rte{border:1.5px solid var(--line);border-radius:10px;background:var(--field)}.rte:focus-within{border-color:var(--blue)}
+.tb{display:flex;flex-wrap:wrap;gap:2px;padding:4px;border-bottom:1px solid var(--line)}
+.tb button{min-width:34px;height:34px;border:0;background:none;border-radius:6px;cursor:pointer;font-size:14px;padding:0 6px}.tb button:hover{background:var(--card)}
+.tb .lk{display:none;gap:4px;width:100%;padding:4px 2px}.tb .lk.on{display:flex}.tb .lk input{min-height:34px;padding:4px 8px;font-size:15px}
+.ed{min-height:110px;padding:10px 12px;outline:none;overflow-wrap:anywhere}.ed:empty::before{content:attr(data-ph);color:var(--mut)}
+.rich h3,.ed h3{font-size:17px;margin:10px 0 4px}.rich blockquote,.ed blockquote{margin:6px 0;padding:2px 12px;border-left:4px solid var(--line);color:var(--mut)}
+.rich ul,.rich ol,.ed ul,.ed ol{margin:4px 0;padding-left:22px}.rich p,.ed p{margin:0}
+.rich img,.ed img{max-width:100%;border-radius:8px;display:block;margin:8px 0}
+a.att{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;margin:2px 0;border-radius:8px;background:var(--card);border:1px solid var(--line);color:inherit;text-decoration:none;font-weight:600;font-size:14px}a.att::before{content:"FILE";font-size:10px;font-weight:800;color:var(--blue)}
+.remain{background:color-mix(in srgb,var(--amber) 14%,transparent);border-radius:10px;padding:10px 12px}
+</style>
+<div class="ov" id="ov"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"></div>
+
+<style>
+/* refined layer */
+body{font-family:"Pretendard Variable",Pretendard,Figtree,"Noto Sans KR",system-ui,sans-serif;letter-spacing:-.01em;font-size:15.5px}
+h1{font-size:clamp(24px,3vw,30px);letter-spacing:-.035em;font-weight:760}h2{font-size:17px;letter-spacing:-.02em;font-weight:700}h3{font-weight:700}
+.mut{color:var(--mut)}
+.btn{min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:650;font-size:14.5px;transition:background .15s,transform .1s,filter .15s}
+.btn:hover{background:color-mix(in srgb,var(--ink) 6%,var(--card))}.btn:active{transform:scale(.98)}
+.btn.pri,:root[data-skin] .btn.pri{background:var(--blue);border-color:var(--blue);color:var(--onacc)}.btn.pri:hover{filter:brightness(1.07)}
+.btn.dan{color:var(--red);background:transparent}
+input,select,textarea{border:1px solid var(--line);border-radius:12px;font-size:16px;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px color-mix(in srgb,var(--blue) 20%,transparent)}
+label.f{font-size:13px;color:var(--mut);font-weight:650;margin:14px 0 6px}
+.head{margin-bottom:26px}.head p.mut{font-size:14.5px}
+.card{border:1px solid var(--line);box-shadow:var(--shadow);padding:20px}
+a.card{color:inherit;text-decoration:none;transition:transform .15s,border-color .15s}a.card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--blue) 45%,var(--line))}
+.stat{display:flex;flex-direction:column;gap:2px}.stat .ic{width:36px;height:36px;border-radius:11px;margin-bottom:10px}.stat .ic svg{width:19px;height:19px}
+.stat b{font-size:28px;font-weight:760;letter-spacing:-.03em;line-height:1.15}.stat span:last-child{font-size:13px}
+.ic{color:var(--blue)}
+.track{height:6px;margin:16px 0 10px;border-radius:99px;background:color-mix(in srgb,var(--line) 80%,transparent)}.track::before,.track::after{display:none}.track>i{border-radius:99px}
+.pcard{border-top:1px solid var(--line);position:relative;overflow:hidden}.pcard:hover{outline:0}
+.pcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.chip{background:color-mix(in srgb,var(--blue) 14%,transparent);font-weight:650;font-size:12.5px;padding:3px 10px}
+.list li{border-bottom-color:color-mix(in srgb,var(--line) 75%,transparent)}
+.tabs button{min-height:36px;border:1px solid var(--line);font-size:14px;background:var(--card)}
+.tabs button.on,:root[data-skin] .tabs button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.empty{border:1px dashed var(--line);border-radius:var(--rad);background:color-mix(in srgb,var(--card) 45%,transparent);padding:40px 20px;font-size:14.5px}
+.col{background:color-mix(in srgb,var(--card) 55%,transparent);border:1px solid var(--line);box-shadow:none;padding:14px}
+.col h3{font-size:14px}.task{border:1px solid var(--line);background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.05);transition:border-color .15s,transform .15s}.task:hover{border-color:color-mix(in srgb,var(--blue) 50%,var(--line));transform:translateY(-1px)}
+.st{border-radius:99px;font-size:12.5px;min-height:30px;padding:2px 28px 2px 12px;border-width:1.5px;background-color:var(--card)}
+.cal{border-radius:var(--rad);overflow:hidden;border:1px solid var(--line);background:var(--card)}.cal>div{border-color:color-mix(in srgb,var(--line) 70%,transparent)}.cal .wd{font-size:12px;letter-spacing:.02em}
+.ev{border-radius:6px;font-size:12px;padding:2px 6px}
+.clist{border:1px solid var(--line)}.pane{border:1px solid var(--line);border-radius:var(--rad);background:var(--card)}.citem{border-radius:12px}
+.msg .b{border-radius:18px;padding:10px 14px}.msg.me .b{border-bottom-right-radius:6px}.msg:not(.me) .b{border-bottom-left-radius:6px;background:var(--bg)}
+.modal{border:1px solid var(--line);background:var(--bg)}
+.top{height:64px}.brand{font-size:18px;letter-spacing:.05em}
+.tabbar{box-shadow:0 14px 40px rgba(0,0,0,.22)}.tab{font-size:11.5px}
+.toast{border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.ev{background:color-mix(in srgb,var(--c) 32%,transparent)!important;border-left-color:var(--c)}
+.lnk{border:0;background:none;color:var(--mut);cursor:pointer;font-size:14px;text-decoration:underline;min-height:36px}
+.sws{display:flex;flex-wrap:wrap;gap:8px}.sws label{position:relative;cursor:pointer}.sws input{position:absolute;opacity:0;width:1px;height:1px}
+.sws span{display:grid;place-items:center;width:32px;height:32px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:11px;font-weight:700}
+.sws .auto span{width:auto;padding:0 10px;background:var(--card)}
+.sws input:checked+span{outline:2px solid var(--ink);outline-offset:2px}.sws input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
+.badge,.cal .td .n{color:#111!important}
+.rte{border-radius:12px;border-width:1px}.tb button{border-radius:8px}
+/* compact */
+:root[data-skin]{--rad:14px}
+:root[data-skin]{--shadow:none}
+main{max-width:980px}
+.grid{gap:12px}.head{margin-bottom:20px}
+.card{padding:16px 18px}
+.card h2{font-size:15.5px}
+.stat{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:0;align-items:center;padding:14px 16px}
+.stat .ic{grid-row:1/3;width:38px;height:38px;border-radius:11px;margin:0}.stat .ic svg{width:18px;height:18px}
+.stat b{font-size:21px;line-height:1.15;align-self:end}.stat span:last-child{font-size:12.5px;align-self:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list li{padding:10px 0;font-size:15px}
+.empty{padding:26px 16px;font-size:14px}
+.pcard{padding:16px 18px}.pcard h2{font-size:15.5px}.pcard .track{margin:12px 0 8px;height:5px}
+.col{padding:12px}.task{padding:11px 12px;margin-bottom:8px}
+.cal>div{min-height:92px}
+a.card:hover{transform:none;border-color:color-mix(in srgb,var(--blue) 40%,var(--line))}
+/* angular */
+*,*::before,*::after{border-radius:0!important}
+.av,.av img{border-radius:50%!important}
+.tabbar{bottom:0;width:100%;max-width:none;border-width:1px 0 0;padding:4px max(6px,calc((100% - 620px)/2)) calc(4px + env(safe-area-inset-bottom));box-shadow:none}
+.tab.on{background:transparent;color:var(--ink);box-shadow:inset 0 2px 0 var(--blue)}
+main{padding-bottom:110px}.toast{bottom:90px}
+.cal{border-collapse:collapse}.ev{border-left-width:3px}
+</style>
+<script type="module">
+/* ===== 1TFTY 설정: 여기만 바꾸면 돼요 ===== */
+const firebaseConfig = {
+  apiKey: "AIzaSyC1qHXB6ytCIASggb9_CIdQAE5uLeNtT0Q",
+  authDomain: "tfty-workspace.firebaseapp.com",
+  projectId: "tfty-workspace",
+  storageBucket: "tfty-workspace.firebasestorage.app",
+  messagingSenderId: "683353054292",
+  appId: "1:683353054292:web:07640447ceccc544bd21c1"
+};
+const OWNER_EMAIL = "jisuhyeon@gmail.com"; // 처음부터 관리자가 될 이메일
+const USE_STORAGE = false; // Storage(Blaze 요금제)를 켜면 true 로 바꾸세요
+/* ========================================== */
+const V='10.12.2',B=`https://www.gstatic.com/firebasejs/${V}/`;
+const ready=fb=>{window.FB=fb;window.dispatchEvent(new Event('fb-ready'))};
+if(!firebaseConfig.apiKey||!firebaseConfig.projectId){ready({notConfigured:true})}else{
+const [{initializeApp},A,F,ST]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js'),USE_STORAGE?import(B+'firebase-storage.js'):Promise.resolve({})]);
+const app=initializeApp(firebaseConfig),auth=A.getAuth(app),fs=F.getFirestore(app);
+let storage=null;try{if(USE_STORAGE&&firebaseConfig.storageBucket)storage=ST.getStorage(app)}catch(e){console.warn(e)}
+const meta=s=>({fromCache:s.metadata.fromCache,hasPendingWrites:s.metadata.hasPendingWrites});
+const wd=s=>({id:s.id,exists:s.exists(),data:()=>s.data(),metadata:meta(s)});
+const wq=s=>({docs:s.docs.map(wd),size:s.size,empty:s.empty,metadata:meta(s),docChanges:()=>[]});
+const D=path=>{const r=F.doc(fs,path);return{id:r.id,path,get:async()=>wd(await F.getDoc(r)),set:d=>F.setDoc(r,d),update:d=>F.updateDoc(r,d),delete:()=>F.deleteDoc(r),onSnapshot:(n,e)=>F.onSnapshot(r,s=>n(wd(s)),e),collection:p=>C(path+'/'+p)}};
+const Q=(base,cs)=>({where:(f,o,v)=>Q(base,[...cs,F.where(f,o,v)]),orderBy:(f,d)=>Q(base,[...cs,F.orderBy(f,d||'asc')]),limit:n=>Q(base,[...cs,F.limit(n)]),get:async()=>wq(await F.getDocs(F.query(base,...cs))),onSnapshot:(n,e)=>F.onSnapshot(F.query(base,...cs),s=>n(wq(s)),e)});
+const C=path=>{const base=F.collection(fs,path);return{...Q(base,[]),path,doc:id=>D(path+'/'+(id||F.doc(base).id)),add:async d=>{const r=D(path+'/'+F.doc(base).id);await r.set(d);return r}}};
+const db={doc:D,collection:C};
+const isOwner=e=>!!OWNER_EMAIL&&(e||'').toLowerCase()===OWNER_EMAIL.toLowerCase();
+const assets=storage?{
+  upload:async blob=>{const u=auth.currentUser;if(!u)throw new Error('signed out');if(blob.size>32*1024*1024)throw new Error('too big');
+    const name=(blob.name||'file').replace(/[^\w.\-가-힣]/g,'_').slice(-80),path=`uploads/${u.uid}/${Date.now()}-${name}`,r=ST.ref(storage,path);
+    await ST.uploadBytes(r,blob,{contentType:blob.type||'application/octet-stream'});return{id:path,url:await ST.getDownloadURL(r),sizeBytes:blob.size,contentType:blob.type}},
+  delete:async id=>{await ST.deleteObject(ST.ref(storage,id))}}:null;
+const user=await new Promise(res=>{const off=A.onAuthStateChanged(auth,u=>{off();res(u)})});
+ready({db,assets,user:user?{uid:user.uid,email:user.email}:null,isOwner:user?isOwner(user.email):false,
+  signIn:(e,p)=>A.signInWithEmailAndPassword(auth,e,p),
+  signUp:async(e,p,name,role)=>{const c=await A.createUserWithEmailAndPassword(auth,e,p);const uid=c.user.uid;
+    await F.setDoc(F.doc(fs,'members/'+uid),{name,role,email:e,at:Date.now()});
+    if(isOwner(e))await F.setDoc(F.doc(fs,'approvals/'+uid),{status:'approved',role:'admin',by:uid,at:Date.now()});},
+  reset:e=>A.sendPasswordResetEmail(auth,e),
+  signOut:()=>A.signOut(auth)});
+}
+</script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>ymd(new Date());
+const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const COLORS=['#e6261f','#0a5cff','#ffb400','#00a05a','#0d9488','#d6336c'];
+const SK={light:{s:['#c4c4c4','#a7c8f2','#f5dc8a','#a8dcc0']},mono:{s:['#5c5c5c','#a7c8f2','#f5dc8a','#a8dcc0']}};
+const PAL=['#f7a8b8','#f9b8a2','#fac898','#f5dc8a','#d3e8a2','#a8dcc0','#9edbd8','#a7c8f2','#b3b7f2','#c9b3ee','#e5b3e6','#d9c8b4'];
+const PALN=['핑크','코랄','피치','버터','라임','민트','아쿠아','스카이','페리윙클','라벤더','라일락','샌드'];
+const LEG=['#f7a8b8','#a7c8f2','#f5dc8a','#a8dcc0','#9edbd8','#e5b3e6'];
+const col=c=>{if(!c)return c;const i=COLORS.indexOf(c);if(i>=0)return LEG[i];return /^#[0-9a-f]{6}$/i.test(c)?c:PAL[0]};
+const swatches=(name,cur,extra='')=>`<div class="sws" role="radiogroup">${extra}${PAL.map((c,i)=>`<label title="${PALN[i]}"><input type="radio" name="${name}" value="${c}" ${cur===c?'checked':''} aria-label="${PALN[i]}"><span style="background:${c}"></span></label>`).join('')}</div>`;
+const STATUS=[['todo','할 일','#8a93a3'],['doing','진행 중','#0a5cff'],['review','검토','#ffb400'],['done','완료','#00a05a']];
+const stLabel=k=>(STATUS.find(s=>s[0]===k)||STATUS[0])[1], stColor=k=>SK[S.skin].s[Math.max(0,STATUS.findIndex(s=>s[0]===k))];
+const fmtT=ts=>{if(!ts)return'';const d=new Date(ts);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const fmtD=s=>{if(!s)return'';const [y,m,d]=s.split('-');return `${+m}월 ${+d}일`};
+const S={db:null,user:null,me:null,admin:false,assets:null,loaded:{},members:{},approvals:{},projects:[],tasks:[],events:[],meetings:[],files:[],chats:[],rep:{mine:[],shared:[]},sug:{mine:[],shared:[]},reads:{},msgs:[],msgUnsub:null,chatId:null,started:false,qaAs:[],cal:null,calSel:today(),tabs:{},showDone:false,fProj:'',calShow:{ev:true,task:true},pevents:[],fd:{proj:[],chat:[],pm:{},cm:{}},fTab:{proj:'',chat:''},skin:'mono'};
+try{const k=localStorage.getItem('skin');if(k==='mono'||k==='light')S.skin=k}catch{}
+document.documentElement.dataset.skin=S.skin;
+try{const c=JSON.parse(localStorage.getItem('calShow')||'null');if(c&&typeof c==='object')S.calShow={ev:c.ev!==false,task:c.task!==false}}catch{}
+
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2800)}
+async function w(fn,msg){try{await fn();return true}catch(e){console.warn(e);toast(e?.code==='quota_exceeded'?'저장 공간이 가득 찼어요':(msg||'저장하지 못했어요. 권한을 확인해 주세요'));return false}}
+const nameOf=uid=>S.members[uid]?.name||'알 수 없음';
+const colorOf=uid=>{let h=0;for(const c of String(uid))h=(h*31+c.charCodeAt(0))>>>0;return PAL[h%PAL.length]};
+const isMedia=u=>typeof u==='string'&&u.startsWith('https://firebasestorage.googleapis.com/');
+const photoOf=uid=>{const u=S.members[uid]?.photo;return isMedia(u)?u:''};
+const av=(uid,cls='')=>{const ph=photoOf(uid);return `<span class="av ${cls}" style="background:${colorOf(uid)}">${ph?`<img src="${esc(ph)}" alt="">`:esc(nameOf(uid).slice(0,1))}</span>`};
+const approved=()=>Object.keys(S.members).filter(u=>S.approvals[u]?.status==='approved').sort((a,b)=>nameOf(a).localeCompare(nameOf(b),'ko'));
+const allEv=()=>[...S.events.filter(e=>visProj(e.projectId)),...S.pevents.map(e=>({...e,priv:true}))];
+const pRef=id=>S.db.doc('data/users/'+S.me+'/state').collection('events').doc(id);
+const evColor=e=>e.color?col(e.color):e.priv?'#c4c4c4':(col(projOf(e.projectId)?.color)||'#b3b7f2');
+const evScope=e=>e.priv?'나만 보기':(projOf(e.projectId)?.title||'전체 공유');
+const projOf=id=>S.projects.find(p=>p.id===id);
+const visProj=id=>!id||!!projOf(id);
+const canEditP=p=>!!p&&(p.ownerId===S.me||(p.editors||[]).includes(S.me));
+const vTasks=()=>S.tasks.filter(t=>projOf(t.projectId));
+const myTasks=()=>vTasks().filter(t=>(t.assignees||[]).includes(S.me));
+const safeUrl=u=>(typeof u==='string'&&u.startsWith('https://'))?u:'';
+const OKT={B:1,STRONG:1,I:1,EM:1,U:1,S:1,STRIKE:1,H2:1,H3:1,P:1,DIV:1,BR:1,UL:1,OL:1,LI:1,BLOCKQUOTE:1,A:1,IMG:1,CODE:1};
+function clean(h){if(!h)return'';if(!/[<>]/.test(h))return esc(h).replace(/\n/g,'<br>');
+ const src=new DOMParser().parseFromString('<body>'+h,'text/html').body,out=document.createElement('div');
+ const walk=(s,d)=>{for(const n of s.childNodes){if(n.nodeType===3){d.appendChild(document.createTextNode(n.nodeValue));continue}if(n.nodeType!==1)continue;const t=n.tagName;if(t==='SCRIPT'||t==='STYLE')continue;if(!OKT[t]){walk(n,d);continue}
+  const e=document.createElement(t);if(t==='A'){const u=safeUrl(n.getAttribute('href')||'');if(u){e.setAttribute('href',u);e.setAttribute('target','_blank');e.setAttribute('rel','noopener')}if(n.classList.contains('att'))e.className='att'}
+  if(t==='IMG'){const u=n.getAttribute('src')||'';if(!isMedia(u))continue;e.setAttribute('src',u);e.setAttribute('alt',(n.getAttribute('alt')||'').slice(0,100))}
+  walk(n,e);d.appendChild(e)}};walk(src,out);return out.innerHTML}
+const textOf=h=>{if(!h)return'';if(!/[<>]/.test(h))return h;return new DOMParser().parseFromString('<body>'+h,'text/html').body.textContent.replace(/\s+/g,' ').trim()};
+const hasRich=h=>!!h&&(textOf(h).length>0||/<img/i.test(h));
+const rich=v=>`<div class="rich">${clean(v)}</div>`;
+function setupEditors(root){
+ for(const ta of root.querySelectorAll('textarea.rt')){
+  const wrap=document.createElement('div');wrap.className='rte';
+  wrap.innerHTML=`<div class="tb" role="toolbar" aria-label="서식"><button type="button" data-c="bold" title="굵게 (Ctrl+B)"><b>B</b></button><button type="button" data-c="italic" title="기울임 (Ctrl+I)"><i>I</i></button><button type="button" data-c="underline" title="밑줄 (Ctrl+U)"><u>U</u></button><button type="button" data-c="strikeThrough" title="취소선"><s>S</s></button><button type="button" data-c="h3" title="소제목">제목</button><button type="button" data-c="insertUnorderedList" title="글머리 목록">• 목록</button><button type="button" data-c="insertOrderedList" title="번호 목록">1. 목록</button><button type="button" data-c="quote" title="인용">인용</button><button type="button" data-c="link" title="링크">링크</button>${S.assets?`<button type="button" data-c="file" title="사진·파일 첨부">첨부</button>`:''}
+<div class="lk"><input type="url" placeholder="https://" aria-label="링크 주소"><button type="button" data-c="linkOk" class="btn sm pri">넣기</button></div><input type="file" multiple hidden></div><div class="ed" contenteditable="true" data-ph="${esc(ta.placeholder||'내용을 입력하세요')}"></div>`;
+  ta.hidden=true;ta.after(wrap);const ed=wrap.querySelector('.ed'),fi=wrap.querySelector('input[type=file]'),lk=wrap.querySelector('.lk');
+  ed.innerHTML=clean(ta.value);let range=null;
+  const sync=()=>{ta.value=hasRich(ed.innerHTML)?clean(ed.innerHTML):''};
+  const save=()=>{const s=getSelection();if(s.rangeCount&&ed.contains(s.anchorNode))range=s.getRangeAt(0).cloneRange()};
+  const restore=()=>{ed.focus();if(range){const s=getSelection();s.removeAllRanges();s.addRange(range)}};
+  const ins=h=>{restore();document.execCommand('insertHTML',false,h);sync();save()};
+  ed.addEventListener('input',sync);ed.addEventListener('keyup',save);ed.addEventListener('mouseup',save);ed.addEventListener('blur',save);
+  const up=async files=>{for(const f of files){toast(`${f.name} 올리는 중…`);try{const r=await S.assets.upload(f);const u=r.url;
+   ins((r.contentType||f.type||'').startsWith('image/')&&!/svg/.test(r.contentType||'')?`<img src="${u}" alt="${esc(f.name)}"><br>`:`<a class="att" href="${u}">${esc(f.name)}</a>&nbsp;`);toast(`${f.name} 첨부했어요`)}
+   catch(e){console.warn(e);toast(`${f.name}: 첨부하지 못했어요 (32MB 이하 이미지·PDF·문서만 가능)`)}}};
+  ed.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length&&S.assets){e.preventDefault();save();up(fs);return}
+   const h=e.clipboardData?.getData('text/html');if(h){e.preventDefault();document.execCommand('insertHTML',false,clean(h));sync()}});
+  ed.addEventListener('drop',e=>{const fs=[...(e.dataTransfer?.files||[])];if(fs.length&&S.assets){e.preventDefault();save();up(fs)}});
+  fi.addEventListener('change',()=>{up([...fi.files]);fi.value=''});
+  wrap.querySelector('.tb').addEventListener('mousedown',e=>{if(e.target.closest('button')&&!e.target.closest('.lk'))e.preventDefault()});
+  wrap.querySelector('.tb').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;const c=b.dataset.c;
+   if(c==='file'){save();fi.click();return}
+   if(c==='link'){save();lk.classList.toggle('on');lk.querySelector('input').focus();return}
+   if(c==='linkOk'){const u=lk.querySelector('input').value.trim();lk.classList.remove('on');lk.querySelector('input').value='';if(!u.startsWith('https://')){toast('https:// 로 시작하는 주소만 넣을 수 있어요');return}
+    restore();const s=getSelection();if(s.isCollapsed)ins(`<a href="${esc(u)}">${esc(u)}</a>&nbsp;`);else{document.execCommand('createLink',false,u);sync()}return}
+   restore();
+   if(c==='h3'||c==='quote'){const tag=c==='h3'?'h3':'blockquote';const cur=(document.queryCommandValue('formatBlock')||'').toLowerCase();document.execCommand('formatBlock',false,cur===tag?'div':tag)}
+   else document.execCommand(c);sync();save()});
+ }
+}
+const unread=()=>S.chats.filter(c=>c.lastAt&&c.lastFrom!==S.me&&(S.reads[c.id]||0)<c.lastAt).length;
+
+/* ---------- rendering ---------- */
+let rq=0;function sched(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
+function render(){
+ const keep={},f=document.activeElement;
+ $$('[data-keep]').forEach(e=>keep[e.id]=e.value);
+ const fid=f?.id,fs=f?.selectionStart,fe=f?.selectionEnd;
+ const ms=$('#msgs'),atBottom=!ms||ms.scrollHeight-ms.scrollTop-ms.clientHeight<80;
+ $('#main').innerHTML=view();
+ for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
+ if(fid){const e=document.getElementById(fid);if(e){e.focus();try{if(fs!=null)e.setSelectionRange(fs,fe)}catch{}}}
+ const m2=$('#msgs');if(m2&&atBottom)m2.scrollTop=m2.scrollHeight;
+ nav();
+}
+const IC={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',tasks:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8 12 3 3 5-6"/>',projects:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',meetings:'<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',files:'<path d="m20.5 11.5-8.2 8.2a5 5 0 0 1-7-7L13.7 4.3a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4L15.3 7.3"/>',reports:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',suggestions:'<path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1 3h6l1-3h5"/>',members:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/>'};
+const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+const MORE=[['projects','프로젝트'],['meetings','회의록'],['files','자료실'],['reports','월례회 보고서'],['suggestions','건의함'],['members','멤버']];
+const pendN=()=>S.admin?Object.keys(S.members).filter(u=>!S.approvals[u]).length:0;
+const SUN='<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',MOON='<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>';
+const skinBtns=()=>`<button type="button" class="sw" role="switch" aria-checked="${S.skin==='mono'}" aria-label="다크 모드" title="다크 모드" data-a="dark"><span class="knob"><svg viewBox="0 0 24 24" aria-hidden="true">${S.skin==='mono'?MOON:SUN}</svg></span></button>`;
+function nav(){
+ const gate=document.body.classList.contains('gate');if(gate){$('#nav').innerHTML='';$('#topr').innerHTML='';return}
+ const r=route().r,cur=r==='project'?'projects':r,more=MORE.find(m=>m[0]===cur&&m[0]!=='projects'),pn=pendN();
+ const tabs=[['home','홈'],['tasks','할 일',myTasks().filter(t=>t.status!=='done').length],['projects','프로젝트'],['calendar','캘린더'],['chat','채팅',unread()]];
+ $('#nav').innerHTML=tabs.map(([k,l,b])=>`<a class="tab ${cur===k?'on':''}" href="#${k}" ${cur===k?'aria-current="page"':''}>${ico(k)}<span>${l}</span>${b?`<span class="badge">${b>99?'99+':b}</span>`:''}</a>`).join('')+`<button type="button" class="tab ${more?'on':''}" data-a="more">${ico(more?more[0]:'more')}<span>${more?more[1].replace('월례회 ',''):'더보기'}</span>${pn?`<span class="badge">${pn}</span>`:''}</button>`;
+ $('#topr').innerHTML=`${skinBtns()}<button type="button" class="me" data-a="profile" aria-label="프로필 편집" style="border:0;background:none;color:inherit;cursor:pointer;padding:0">${av(S.me)}<span>${esc(nameOf(S.me))}</span></button>`;
+}
+function profileModal(){
+ const m=S.members[S.me]||{};let photo=photoOf(S.me),busy=false;
+ modal(`<form id="mf"><h2>프로필 편집</h2>
+<div class="row" style="margin:16px 0 4px;gap:16px"><span id="pfPrev"></span><div class="row">${S.assets?`<label class="btn sm" style="display:inline-flex;align-items:center;cursor:pointer">사진 ${photo?'변경':'올리기'}<input type="file" id="pfFile" accept="image/*" hidden></label>`:''}<button type="button" class="btn sm dan" id="pfDel" ${photo?'':'hidden'}>사진 삭제</button></div></div>
+${S.assets?'':'<p class="mut sm-t">프로필 사진 기능은 아직 꺼져 있어요.</p>'}
+<label class="f" for="pfN">이름</label><input id="pfN" name="name" required maxlength="30" value="${esc(m.name||'')}">
+<label class="f" for="pfR">소속 / 직책</label><input id="pfR" name="role" maxlength="40" value="${esc(m.role||'')}" placeholder="예: 찬양팀 리더">
+<div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">저장</button></div></form>`,async f=>{
+  if(busy){toast('사진을 올리는 중이에요. 잠시만요');return}const o=fd(f);if(!o.name.trim())return;
+  if(await w(()=>S.db.doc('members/'+S.me).update({name:o.name.trim(),role:(o.role||'').trim(),photo})))closeModal()});
+ const prev=()=>{$('#pfPrev').innerHTML=`<span class="av xl" style="background:${colorOf(S.me)}">${photo?`<img src="${esc(photo)}" alt="">`:esc(($('#pfN')?.value||nameOf(S.me)).slice(0,1))}</span>`;const d=$('#pfDel');if(d)d.hidden=!photo};prev();
+ $('#pfN').addEventListener('input',()=>{if(!photo)prev()});
+ $('#pfDel').onclick=()=>{photo='';prev()};
+ $('#pfFile')?.addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;busy=true;toast('사진 올리는 중…');
+  try{const blob=await squareImg(file,320);const r=await S.assets.upload(blob);photo=r.url;prev();toast('사진을 올렸어요. 저장을 눌러 주세요')}
+  catch(err){console.warn(err);toast('사진을 올리지 못했어요. 다른 사진으로 해 주세요')}finally{busy=false;e.target.value=''}});
+}
+function squareImg(file,size){return new Promise((res,rej)=>{const url=URL.createObjectURL(file),img=new Image();
+ img.onload=()=>{try{const s=Math.min(img.naturalWidth,img.naturalHeight),c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
+  x.drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)/2,s,s,0,0,size,size);URL.revokeObjectURL(url);c.toBlob(b=>b?res(b):rej(new Error('toBlob')),'image/jpeg',.88)}catch(e){rej(e)}};
+ img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('img'))};img.src=url})}
+function moreSheet(){const r=route().r,pn=pendN();
+ modal(`<div class="row">${av(S.me,'lg')}<span class="sp"><b>${esc(nameOf(S.me))}</b><br><span class="mut sm-t">${esc(S.members[S.me]?.role||'')}${S.admin?' · 관리자':''}</span></span><button type="button" class="btn sm" data-a="profile">프로필 편집</button></div>
+<nav class="menu" aria-label="더보기">${MORE.map(([k,l])=>`<a href="#${k}" data-a="go" data-h="${k}" class="${r===k?'on':''}"><span class="ic">${ico(k)}</span><span class="sp">${l}</span>${k==='members'&&pn?`<span class="badge">${pn}</span>`:''}</a>`).join('')}</nav>
+<div class="row" style="border-top:1px solid var(--line);padding-top:14px"><b class="sp">다크 모드</b>${skinBtns()}</div>
+<div class="row" style="padding-top:14px"><span class="mut sm-t sp">${esc(S.email||'')}</span><button type="button" class="btn sm" data-a="logout">로그아웃</button></div>`)}
+function route(){const h=location.hash.slice(1)||'home';if(h.startsWith('project-'))return{r:'project',id:h.slice(8)};return{r:h}}
+
+function view(){
+ const ok=Object.keys(S.loaded).length>=2;
+ if(S.auth){document.body.classList.add('gate');return authView()}
+ if(S.err) {document.body.classList.add('gate');return gateBox('red','데이터를 쓸 수 없어요',S.err)}
+ if(!ok) {document.body.classList.add('gate');return gateBox('blue','불러오는 중…',S.slow?'연결이 늦어지고 있어요. 잠시만 기다려 주세요.':'')}
+ const m=S.members[S.me],a=S.approvals[S.me];
+ if(!m){document.body.classList.add('gate');return signupView()}
+ if(a?.status==='rejected'){document.body.classList.add('gate');return gateBox('red','가입이 승인되지 않았어요','관리자에게 문의해 주세요.')}
+ if(a?.status!=='approved'){document.body.classList.add('gate');return gateBox('amber','승인을 기다리고 있어요',`${esc(m.name)}님의 가입 신청이 접수됐어요. 관리자가 승인하면 바로 사용할 수 있어요.`,S.admin?`<button class="btn pri" data-a="selfApprove">관리자 권한으로 내 계정 승인</button>`:'')}
+ document.body.classList.remove('gate');start();
+ const {r,id}=route();
+ return ({home,tasks:tasksView,projects:projectsView,project:()=>projectView(id),calendar:calView,chat:chatView,meetings:meetView,files:filesView,reports:()=>privView('rep'),suggestions:()=>privView('sug'),members:membersView}[r]||home)();
+}
+function gateBox(c,t,d,extra=''){return `<div class="gatebox"><i class="logo big" role="img" aria-label="1TFTY"></i><h1>${t}</h1><p class="mut">${d}</p>${extra}</div>`}
+function authView(){const m=S.authMode||'login',busy=S.authBusy;
+ const t={login:['로그인','1TFTY 계정으로 로그인하세요.'],signup:['회원가입','가입하면 관리자가 승인한 뒤 사용할 수 있어요.'],reset:['비밀번호 찾기','가입한 이메일로 비밀번호 재설정 메일을 보내 드려요.']}[m];
+ return `<div class="gatebox"><i class="logo big" role="img" aria-label="1TFTY"></i><h1>${t[0]}</h1><p class="mut">${t[1]}</p>
+<form id="authf" novalidate>${m==='signup'?`<label class="f" for="au-n">이름</label><input id="au-n" name="name" required maxlength="30" autocomplete="name"><label class="f" for="au-r">소속 / 직책</label><input id="au-r" name="role" maxlength="40" placeholder="예: 찬양팀">`:''}
+<label class="f" for="au-e">이메일</label><input id="au-e" name="email" type="email" required autocomplete="email" value="${esc(S.authEmail||'')}">
+${m!=='reset'?`<label class="f" for="au-p">비밀번호</label><input id="au-p" name="pw" type="password" required minlength="6" autocomplete="${m==='signup'?'new-password':'current-password'}" placeholder="${m==='signup'?'6자 이상':''}">`:''}
+${S.authMsg?`<p class="sm-t" style="margin:12px 0 0;color:${S.authOk?'var(--ink)':'var(--red)'}" role="alert">${esc(S.authMsg)}</p>`:''}
+<div style="margin-top:20px"><button class="btn pri" style="width:100%" ${busy?'disabled':''}>${busy?'잠시만요…':t[0]==='비밀번호 찾기'?'재설정 메일 보내기':t[0]}</button></div></form>
+<div class="row sm-t" style="margin-top:16px;justify-content:center;gap:16px">${m!=='login'?'<button type="button" class="lnk" data-a="authMode" data-k="login">로그인</button>':''}${m!=='signup'?'<button type="button" class="lnk" data-a="authMode" data-k="signup">회원가입</button>':''}${m!=='reset'?'<button type="button" class="lnk" data-a="authMode" data-k="reset">비밀번호 찾기</button>':''}</div></div>`}
+const AUTHERR={'auth/invalid-credential':'이메일 또는 비밀번호가 맞지 않아요.','auth/wrong-password':'이메일 또는 비밀번호가 맞지 않아요.','auth/user-not-found':'가입되지 않은 이메일이에요.','auth/email-already-in-use':'이미 가입된 이메일이에요. 로그인해 주세요.','auth/weak-password':'비밀번호는 6자 이상으로 해 주세요.','auth/invalid-email':'이메일 형식을 확인해 주세요.','auth/too-many-requests':'시도가 너무 많아요. 잠시 후 다시 해 주세요.','auth/network-request-failed':'인터넷 연결을 확인해 주세요.'};
+async function authSubmit(f){const o=fd(f),m=S.authMode||'login';S.authEmail=(o.email||'').trim();S.authMsg='';S.authOk=false;
+ if(!S.authEmail){S.authMsg='이메일을 입력해 주세요.';render();return}
+ if(m==='signup'&&!(o.name||'').trim()){S.authMsg='이름을 입력해 주세요.';render();return}
+ S.authBusy=true;render();
+ try{if(m==='login')await FB.signIn(S.authEmail,o.pw||'');
+  else if(m==='signup')await FB.signUp(S.authEmail,o.pw||'',(o.name||'').trim(),(o.role||'').trim());
+  else{await FB.reset(S.authEmail);S.authOk=true;S.authMsg='메일을 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.';S.authBusy=false;render();return}
+  location.reload()}
+ catch(e){console.warn(e);S.authBusy=false;S.authMsg=AUTHERR[e?.code]||'문제가 생겼어요. 다시 시도해 주세요.';render()}}
+function signupView(){return `<div class="gatebox"><i class="logo big" role="img" aria-label="1TFTY"></i>
+<h1>1TFTY에 가입하기</h1><p class="mut">이름과 소속을 적어 가입을 신청하세요. 관리자가 승인하면 사용할 수 있어요.</p>
+<form id="signup"><label class="f" for="su-n">이름</label><input id="su-n" name="name" required maxlength="30" value="${esc(S.myName||'')}">
+<label class="f" for="su-r">소속 / 직책</label><input id="su-r" name="role" maxlength="40" placeholder="예: 기획팀 매니저">
+<div style="margin-top:20px"><button class="btn pri" style="width:100%">가입 신청</button></div></form></div>`}
+
+/* ---------- home ---------- */
+function home(){
+ const mine=myTasks().filter(t=>t.status!=='done').sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1);
+ const wk=ymd(new Date(Date.now()+7*864e5)),soon=mine.filter(t=>t.due&&t.due<=wk).length;
+ const evs=allEv().filter(e=>e.date>=today()).sort((a,b)=>(a.date+(a.start||''))<(b.date+(b.start||''))?-1:1).slice(0,6);
+ return `<div class="head"><div><p class="mut" style="margin:0 0 4px;font-weight:600">${fmtD(today())} ${'일월화수목금토'[new Date().getDay()]}요일</p><h1>${esc(nameOf(S.me))}님, 안녕하세요</h1></div></div>
+<div class="grid g4" style="margin-bottom:20px">
+<a class="card stat" href="#tasks"><span class="ic">${ico('tasks')}</span><b>${mine.length}</b><span>남은 내 할 일</span></a>
+<div class="card stat"><span class="ic" style="${soon?'background:color-mix(in srgb,var(--red) 22%,transparent)':''}">${ico('calendar')}</span><b style="color:${soon?'var(--red)':'inherit'}">${soon}</b><span>7일 안에 마감</span></div>
+<a class="card stat" href="#projects"><span class="ic">${ico('projects')}</span><b>${S.projects.length}</b><span>내 프로젝트</span></a>
+<a class="card stat" href="#chat"><span class="ic">${ico('chat')}</span><b>${unread()}</b><span>안 읽은 대화방</span></a></div>
+<div class="grid g2">
+<section class="card"><div class="row" style="margin-bottom:6px"><h2>내 할 일</h2><span class="sp"></span><a href="#tasks" class="mut sm-t">전체 보기</a></div>
+${mine.length?`<ul class="list">${mine.slice(0,6).map(taskLine).join('')}</ul>`:`<p class="mut">할당된 할 일이 없어요.</p>`}</section>
+<section class="card"><div class="row" style="margin-bottom:6px"><h2>다가오는 일정</h2><span class="sp"></span><a href="#calendar" class="mut sm-t">캘린더</a></div>
+${evs.length?`<ul class="list">${evs.map(e=>`<li><span class="dot" style="background:${evColor(e)}"></span><span class="sp">${e.priv?'<span class="chip">나만</span> ':''}${esc(e.title)}</span><span class="mut sm-t nowrap">${fmtD(e.date)} ${esc(e.start||'')}</span></li>`).join('')}</ul>`:`<p class="mut">예정된 일정이 없어요.</p>`}</section></div>
+<h2 style="margin:28px 0 12px">프로젝트 진행률</h2>${projCards(S.projects.slice(0,4))}`;
+}
+function taskLine(t){const p=projOf(t.projectId);const late=t.due&&t.due<today()&&t.status!=='done';
+ return `<li><span class="dot" style="background:${col(p?.color)}"></span><span class="sp"><button class="t" data-a="openTask" data-id="${esc(t.id)}" style="border:0;background:none;padding:0;text-align:left;font-weight:600;cursor:pointer">${esc(t.title)}</button><br><span class="mut sm-t">${esc(p?.title)}${t.due?` · <span style="${late?'color:var(--red);font-weight:700':''}">${fmtD(t.due)}${late?' 지남':''}</span>`:''}</span></span>${statusSel(t)}</li>`}
+function statusSel(t){const p=projOf(t.projectId);const can=canEditP(p)||(t.assignees||[]).includes(S.me);
+ if(!can)return `<span class="chip" style="background:color-mix(in srgb,${stColor(t.status)} 18%,transparent)">${stLabel(t.status)}</span>`;
+ return `<select class="st" data-a="status" data-id="${esc(t.id)}" aria-label="진행상황" style="border-color:${stColor(t.status)}">${STATUS.map(s=>`<option value="${s[0]}" ${t.status===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select>`}
+
+/* ---------- my tasks ---------- */
+function tasksView(){
+ let l=myTasks();if(!S.showDone)l=l.filter(t=>t.status!=='done');
+ l.sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1);
+ const groups=STATUS.filter(s=>S.showDone||s[0]!=='done').map(s=>[s,l.filter(t=>t.status===s[0])]);
+ return `<div class="head"><div><h1>내 할 일</h1><p class="mut" style="margin:6px 0 0">모든 프로젝트에서 나에게 할당된 업무예요.</p></div>
+<label class="row sm-t" style="cursor:pointer"><input type="checkbox" data-a="toggleDone" ${S.showDone?'checked':''} style="width:20px;min-height:20px"> 완료한 일도 보기</label></div>
+${l.length?groups.filter(g=>g[1].length).map(([s,ts])=>`<section class="card" style="margin-bottom:16px"><h2 class="row"><span class="dot" style="background:${stColor(s[0])}"></span>${s[1]} <span class="mut" style="font-weight:600">${ts.length}</span></h2><ul class="list">${ts.map(taskLine).join('')}</ul></section>`).join(''):`<div class="empty">할당된 할 일이 없어요. 프로젝트에서 @이름 으로 업무를 받으면 여기에 모여요.</div>`}`;
+}
+
+/* ---------- projects ---------- */
+const MK={proj:'pm',chat:'cm'};
+const fOf=(k,id)=>{const f=S.fd[MK[k]][id];return f&&S.fd[k].some(x=>x.id===f)?f:''};
+const fFilter=(k,items)=>{const t=S.fTab[k];if(!t)return items;if(t!=='__none'&&!S.fd[k].some(x=>x.id===t))return items;return items.filter(x=>fOf(k,x.id)===(t==='__none'?'':t))};
+function folderBar(k,items){const cur=S.fTab[k],cnt=id=>items.filter(x=>fOf(k,x.id)===id).length;
+ return `<div class="tabs fbar" role="group" aria-label="폴더"><button type="button" data-a="fTab" data-k="${k}" data-v="" class="${!cur||(cur!=='__none'&&!S.fd[k].some(x=>x.id===cur))?'on':''}">전체 ${items.length}</button>${S.fd[k].map(x=>`<button type="button" data-a="fTab" data-k="${k}" data-v="${esc(x.id)}" class="${cur===x.id?'on':''}">${esc(x.name)} <span class="mut">${cnt(x.id)}</span></button>`).join('')}${S.fd[k].length?`<button type="button" data-a="fTab" data-k="${k}" data-v="__none" class="${cur==='__none'?'on':''}">미분류 <span class="mut">${cnt('')}</span></button>`:''}<button type="button" data-a="folders" data-k="${k}" class="fadd">${S.fd[k].length?'폴더 관리':'+ 폴더 만들기'}</button></div>`}
+const moveSel=(k,id)=>S.fd[k].length?`<select class="st mv" data-a="moveF" data-k="${k}" data-id="${esc(id)}" aria-label="폴더 이동"><option value="">폴더: 미분류</option>${S.fd[k].map(x=>`<option value="${esc(x.id)}" ${fOf(k,id)===x.id?'selected':''}>폴더: ${esc(x.name)}</option>`).join('')}</select>`:'';
+async function saveFd(next){S.fd=next;sched();await w(()=>S.db.doc('data/users/'+S.me+'/folders').set(next),'폴더를 저장하지 못했어요')}
+function foldersModal(k){
+ const row=(x)=>`<div class="acc frow" data-id="${esc(x?.id||'')}"><input class="fname" value="${esc(x?.name||'')}" maxlength="30" placeholder="폴더 이름" aria-label="폴더 이름"><button type="button" class="btn sm dan fdel">삭제</button></div>`;
+ modal(`<form id="mf"><h2>${k==='proj'?'프로젝트':'채팅'} 폴더</h2><p class="mut sm-t" style="margin:4px 0 10px">폴더는 나에게만 보여요. 폴더를 지우면 안에 있던 항목은 미분류로 돌아가요.</p>
+<div id="frows">${S.fd[k].map(row).join('')}</div><button type="button" class="btn sm" id="fnew" style="margin-top:10px">+ 폴더 추가</button>
+<div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">저장</button></div></form>`,async()=>{
+  const list=$$('#frows .frow').map(r=>({id:r.dataset.id||nid('d'),name:r.querySelector('.fname').value.trim()})).filter(x=>x.name);
+  const ids=new Set(list.map(x=>x.id)),m={...S.fd[MK[k]]};for(const key in m)if(!ids.has(m[key]))delete m[key];
+  await saveFd({...S.fd,[k]:list,[MK[k]]:m});closeModal()});
+ const add=()=>{$('#frows').insertAdjacentHTML('beforeend',row(null));$('#frows .frow:last-child .fname').focus()};
+ $('#fnew').onclick=add;if(!S.fd[k].length)add();
+ $('#frows').addEventListener('click',e=>{if(e.target.closest('.fdel'))e.target.closest('.frow').remove()});
+}
+function projCards(ps,mv){if(!ps.length)return `<div class="empty">아직 프로젝트가 없어요.</div>`;
+ return `<div class="grid g2">${ps.map(p=>{const ts=S.tasks.filter(t=>t.projectId===p.id),d=ts.filter(t=>t.status==='done').length,pc=ts.length?Math.round(d/ts.length*100):0;
+ const role=p.ownerId===S.me?'만든 사람':(p.editors||[]).includes(S.me)?'편집 가능':'보기만';
+ return `${mv?'<div class="pwrap">':''}<a class="card pcard" href="#project-${esc(p.id)}" style="--c:${esc(col(p.color))}"><div class="row"><h2 class="sp">${esc(p.title)}</h2><span class="chip">${role}</span></div>
+<p class="mut sm-t" style="margin:6px 0 0">${esc(p.desc||'설명 없음')}</p><div class="track"><i style="width:${pc}%;background:${esc(col(p.color))}"></i></div>
+<div class="row sm-t mut"><span>업무 ${ts.length}개 · 완료 ${d}개</span><span class="sp"></span><b style="color:var(--ink)">${pc}%</b></div></a>${mv?moveSel('proj',p.id)+'</div>':''}`}).join('')}</div>`}
+function projectsView(){return `<div class="head"><div><h1>프로젝트</h1><p class="mut" style="margin:6px 0 0">내가 참여하거나 볼 수 있는 프로젝트만 보여요.</p></div><button class="btn pri" data-a="newProject">+ 새 프로젝트</button></div>${folderBar('proj',S.projects)}${S.projects.length&&!fFilter('proj',S.projects).length?'<div class="empty">이 폴더에 프로젝트가 없어요. 프로젝트 카드 아래에서 폴더를 골라 옮길 수 있어요.</div>':projCards(fFilter('proj',S.projects),true)}`}
+function projectView(id){
+ const p=projOf(id);if(!p)return `<div class="empty">프로젝트를 찾을 수 없거나 볼 권한이 없어요. <a href="#projects">목록으로</a></div>`;
+ const can=canEditP(p),ts=S.tasks.filter(t=>t.projectId===id),d=ts.filter(t=>t.status==='done').length,pc=ts.length?Math.round(d/ts.length*100):0;
+ const mt=S.meetings.filter(m=>m.projectId===id).slice(0,5),fs=S.files.filter(f=>f.projectId===id).slice(0,5);
+ return `<p style="margin:0 0 8px"><a href="#projects" class="mut sm-t">← 프로젝트</a></p>
+<div class="head" style="margin-bottom:8px"><div><h1 class="row"><span class="dot" style="background:${esc(col(p.color))};width:18px;height:18px"></span>${esc(p.title)}</h1><p class="mut" style="margin:6px 0 0">${esc(p.desc||'')}</p></div>
+<div class="row">${moveSel('proj',id)}${can?`<button class="btn" data-a="editProject" data-id="${esc(id)}">설정·권한</button>`:'<span class="chip">보기 전용</span>'}${p.ownerId===S.me?`<button class="btn dan" data-a="delProject" data-id="${esc(id)}">삭제</button>`:''}</div></div>
+<div class="row sm-t mut" style="margin-bottom:4px"><span>편집 ${(p.editors||[]).map(nameOf).map(esc).join(', ')}</span>${(p.viewers||[]).length?`<span>· 보기 ${(p.viewers||[]).map(nameOf).map(esc).join(', ')}</span>`:''}</div>
+<div class="track" style="--c:${esc(col(p.color))};margin:16px 8px 8px"><i style="width:${pc}%;background:${esc(col(p.color))}"></i></div><p class="sm-t" style="margin:0 0 20px;text-align:right"><b>${pc}%</b> <span class="mut">완료 (${d}/${ts.length})</span></p>
+${can?`<div class="qa" style="margin-bottom:8px"><input id="qa" data-keep autocomplete="off" placeholder="할 일 입력 후 @이름 으로 담당자 지정"><input id="qaDue" data-keep type="date" aria-label="마감일"><button class="btn pri" data-a="addTask">추가</button><ul class="mention" id="mention" hidden></ul></div>
+<div class="row" id="qaChips" style="margin-bottom:16px">${chipsHtml()}</div>`:''}
+<div class="board">${STATUS.map(s=>{const l=ts.filter(t=>t.status===s[0]).sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1);return `<div class="col"><h3><span class="dot" style="background:${stColor(s[0])}"></span>${s[1]}<span class="mut">${l.length}</span></h3>${l.map(t=>`<div class="task"><button class="t" data-a="openTask" data-id="${esc(t.id)}">${esc(t.title)}</button><div class="m">${(t.assignees||[]).map(u=>`<span class="chip">@${esc(nameOf(u))}</span>`).join('')}${t.due?`<span class="${t.due<today()&&t.status!=='done'?'':'mut'}" style="${t.due<today()&&t.status!=='done'?'color:var(--red);font-weight:700':''}">${fmtD(t.due)}</span>`:''}<span class="sp"></span>${statusSel(t)}</div></div>`).join('')||`<p class="mut sm-t" style="margin:4px">비어 있음</p>`}</div>`}).join('')}</div>
+<div class="grid g2" style="margin-top:24px"><section class="card"><h2 style="margin-bottom:6px">회의록</h2>${mt.length?`<ul class="list">${mt.map(m=>`<li><button data-a="viewMeeting" data-id="${esc(m.id)}" class="sp" style="border:0;background:none;text-align:left;cursor:pointer;font-weight:600;padding:0">${esc(m.title)}</button><span class="mut sm-t">${fmtD(m.date)}</span></li>`).join('')}</ul>`:'<p class="mut">없음</p>'}</section>
+<section class="card"><h2 style="margin-bottom:6px">자료</h2>${fs.length?`<ul class="list">${fs.map(fileLi).join('')}</ul>`:'<p class="mut">없음</p>'}</section></div>`;
+}
+function chipsHtml(){return S.qaAs.map(u=>`<span class="chip">@${esc(nameOf(u))}<button data-a="rmAs" data-id="${esc(u)}" aria-label="빼기">×</button></span>`).join('')}
+
+/* ---------- calendar ---------- */
+function calView(){
+ const base=S.cal||today().slice(0,7);const [y,m]=base.split('-').map(Number);
+ const first=new Date(y,m-1,1),start=new Date(y,m-1,1-first.getDay());const cells=[];
+ for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);cells.push(d)}
+ const evs=S.calShow.ev?allEv():[],dues=S.calShow.task?vTasks().filter(t=>t.due&&t.status!=='done'):[];
+ const day=s=>[...evs.filter(e=>e.date===s).sort((a,b)=>(a.start||'')<(b.start||'')?-1:1).map(e=>({k:'e',e,c:evColor(e),t:(e.priv?'(나만) ':'')+(e.start?e.start+' ':'')+e.title})),...dues.filter(t=>t.due===s).map(t=>({k:'t',e:t,c:col(projOf(t.projectId)?.color),t:'마감 · '+t.title}))];
+ const sel=day(S.calSel);
+ return `<div class="head"><h1>${y}년 ${m}월</h1><div class="row"><button class="btn sm" data-a="calMove" data-d="-1" aria-label="이전 달">‹</button><button class="btn sm" data-a="calToday">오늘</button><button class="btn sm" data-a="calMove" data-d="1" aria-label="다음 달">›</button><button class="btn pri" data-a="newEvent">+ 일정</button></div></div>
+<div class="tabs" role="group" aria-label="캘린더에 보일 항목"><button type="button" class="${S.calShow.ev?'on':''}" data-a="calShow" data-k="ev" aria-pressed="${S.calShow.ev}">${S.calShow.ev?'✓ ':''}일정</button><button type="button" class="${S.calShow.task?'on':''}" data-a="calShow" data-k="task" aria-pressed="${S.calShow.task}">${S.calShow.task?'✓ ':''}할 일 마감</button></div>
+<div class="cal">${'일월화수목금토'.split('').map(d=>`<div class="wd">${d}</div>`).join('')}${cells.map(d=>{const s=ymd(d),it=day(s);return `<div data-a="calDay" data-d="${s}" class="${d.getMonth()!==m-1?'o':''} ${s===today()?'td':''} ${s===S.calSel?'sel':''}"><span class="n">${d.getDate()}</span>${it.slice(0,3).map(x=>`<span class="ev" style="--c:${esc(x.c)}">${esc(x.t)}</span>`).join('')}${it.length>3?`<span class="mut">+${it.length-3}</span>`:''}</div>`}).join('')}</div>
+<section class="card" style="margin-top:16px"><div class="row"><h2 class="sp">${fmtD(S.calSel)}</h2><button class="btn sm" data-a="newEvent" data-d="${S.calSel}">이 날 일정 추가</button></div>
+${sel.length?`<ul class="list">${sel.map(x=>`<li><span class="dot" style="background:${esc(x.c)}"></span><button class="sp" data-a="${x.k==='e'?'editEvent':'openTask'}" data-id="${esc(x.e.id)}" data-p="${x.e.priv?1:''}" style="border:0;background:none;text-align:left;cursor:pointer;padding:0;font-weight:600">${esc(x.t)}</button><span class="mut sm-t">${x.k==='e'?esc(evScope(x.e)):esc(projOf(x.e.projectId)?.title||'')}</span></li>`).join('')}</ul>`:'<p class="mut">일정이 없어요.</p>'}</section>`;
+}
+
+/* ---------- chat ---------- */
+function chatTitle(c){if(c.type==='group')return c.name||'단체방';const o=(c.members||[]).find(u=>u!==S.me);return nameOf(o||S.me)}
+function chatView(){
+ const all=[...S.chats].sort((a,b)=>(b.lastAt||0)-(a.lastAt||0)),cs=fFilter('chat',all);const c=S.chats.find(x=>x.id===S.chatId);
+ return `<div class="head"><h1>채팅</h1><button class="btn pri" data-a="newChat">+ 새 대화</button></div>
+<div class="chat"><div class="clist">${folderBar('chat',all)}${cs.length?cs.map(x=>{const un=x.lastAt&&x.lastFrom!==S.me&&(S.reads[x.id]||0)<x.lastAt;const o=(x.members||[]).find(u=>u!==S.me)||S.me;
+ return `<button class="citem ${x.id===S.chatId?'on':''}" data-a="openChat" data-id="${esc(x.id)}">${x.type==='group'?`<span class="av" style="background:var(--ink);color:var(--bg)">${(x.members||[]).length}</span>`:av(o)}<span class="sp" style="overflow:hidden"><b>${esc(chatTitle(x))}</b><br><span class="mut sm-t" style="white-space:nowrap">${esc((x.lastText||'').slice(0,40))}</span></span>${un?'<span class="dot" style="background:var(--red)"></span>':''}</button>`}).join(''):`<p class="mut" style="padding:10px">${all.length?'이 폴더에 대화방이 없어요.':'대화방이 없어요.'}</p>`}</div>
+<div class="pane">${c?`<div class="row" style="padding:12px 16px;border-bottom:1px solid var(--line)"><span class="sp"><b>${esc(chatTitle(c))}</b><br><span class="mut sm-t">${(c.members||[]).map(nameOf).map(esc).join(', ')}</span></span>${moveSel('chat',c.id)}</div>
+<div class="msgs" id="msgs">${S.msgs.map(mm=>`<div class="msg ${mm.from===S.me?'me':''}">${mm.from!==S.me&&c.type==='group'?`<small>${esc(nameOf(mm.from))}</small>`:''}<span class="b">${esc(mm.text)}</span><small>${fmtT(mm.at)}</small></div>`).join('')||'<p class="mut" style="margin:auto">첫 메시지를 보내 보세요.</p>'}</div>
+<form class="send" id="sendf"><input id="chatIn" data-keep autocomplete="off" placeholder="메시지 입력" aria-label="메시지"><button class="btn pri">보내기</button></form>`:'<div class="empty" style="margin:auto;border:0">왼쪽에서 대화방을 고르거나 새 대화를 시작하세요.</div>'}</div></div>`;
+}
+
+/* ---------- meetings ---------- */
+function projFilter(){return `<select data-a="fProj" aria-label="프로젝트 필터" style="width:auto"><option value="">전체</option><option value="__none" ${S.fProj==='__none'?'selected':''}>프로젝트 없음</option>${S.projects.map(p=>`<option value="${esc(p.id)}" ${S.fProj===p.id?'selected':''}>${esc(p.title)}</option>`).join('')}</select>`}
+const byF=x=>!S.fProj||(S.fProj==='__none'?!x.projectId:x.projectId===S.fProj);
+function meetView(){
+ const l=S.meetings.filter(m=>visProj(m.projectId)&&byF(m)).sort((a,b)=>(b.date||'')<(a.date||'')?-1:1);
+ return `<div class="head"><div><h1>회의록</h1><p class="mut" style="margin:6px 0 0">프로젝트에 연결한 회의록은 그 프로젝트 멤버만 볼 수 있어요.</p></div><div class="row">${projFilter()}<button class="btn pri" data-a="newMeeting">+ 회의록</button></div></div>
+${l.length?`<div class="grid g2">${l.map(m=>{const p=projOf(m.projectId);return `<button class="card" data-a="viewMeeting" data-id="${esc(m.id)}" style="text-align:left;border:0;cursor:pointer;border-left:6px solid ${esc(col(p?.color)||'var(--line)')}"><span class="mut sm-t">${fmtD(m.date)} · ${esc(p?.title||'전체 공개')}</span><h2 style="margin:4px 0 6px">${esc(m.title)}</h2>${hasRich(m.remain)?'<span class="chip" style="background:color-mix(in srgb,var(--amber) 25%,transparent)">남은 안건 있음</span> ':''}<span class="mut sm-t">${esc(textOf(m.decisions||m.content||'').slice(0,90))}</span></button>`}).join('')}</div>`:'<div class="empty">회의록이 없어요.</div>'}`;
+}
+
+/* ---------- files ---------- */
+function fileLi(f){const u=safeUrl(f.url),p=projOf(f.projectId);const ext=f.kind==='link'?'링크':(f.name.split('.').pop()||'').slice(0,4).toUpperCase();
+ return `<li><span class="av" style="background:${esc(col(p?.color)||'#5b6270')};border-radius:8px;font-size:11px">${esc(ext)}</span><span class="sp">${u?`<a href="${esc(u)}" target="_blank" rel="noopener" style="font-weight:600;color:inherit">${esc(f.name)}</a>`:esc(f.name)}<br><span class="mut sm-t">${esc(nameOf(f.by))} · ${fmtT(f.at)}${f.size?' · '+(f.size>1048576?(f.size/1048576).toFixed(1)+'MB':Math.ceil(f.size/1024)+'KB'):''}${p?' · '+esc(p.title):''}</span></span>${f.by===S.me||S.admin?`<button class="btn sm dan" data-a="delFile" data-id="${esc(f.id)}">삭제</button>`:''}</li>`}
+function filesView(){
+ const l=S.files.filter(f=>visProj(f.projectId)&&byF(f)).sort((a,b)=>(b.at||0)-(a.at||0));
+ return `<div class="head"><div><h1>자료실</h1><p class="mut" style="margin:6px 0 0">파일을 올리거나 구글 드라이브 같은 링크를 공유하세요.</p></div><div class="row">${projFilter()}<button class="btn" data-a="newLink">+ 링크</button>${S.assets?`<label class="btn pri" style="display:inline-flex;align-items:center">+ 파일 올리기<input type="file" id="upl" multiple hidden></label>`:''}</div></div>
+${S.assets?'':'<p class="mut sm-t">파일 올리기는 아직 꺼져 있어요. 구글 드라이브 같은 링크로 공유해 주세요.</p>'}
+${l.length?`<section class="card"><ul class="list">${l.map(fileLi).join('')}</ul></section>`:'<div class="empty">올린 자료가 없어요.</div>'}`;
+}
+
+/* ---------- reports & suggestions ---------- */
+const REP=[['past','지난 사역','이번 달에 한 사역'],['future','앞으로 사역','다음 달 계획한 사역'],['notes','팀(팀원) 특이사항','팀이나 팀원의 상황, 변동 사항'],['grace','은혜 나눔','함께 나누고 싶은 은혜'],['prayer','기도제목','팀과 팀원의 기도제목']];
+const PK={rep:{t:'월례회 보고서',c:'reports',n:'보고서'},sug:{t:'건의함',c:'suggestions',n:'건의'}};
+function privView(k){
+ const tab=S.tabs[k]||'mine',l=[...S[k][tab]].sort((a,b)=>(b.at||0)-(a.at||0));
+ return `<div class="head"><div><h1>${PK[k].t}</h1><p class="mut" style="margin:6px 0 0">작성한 사람과, 작성자가 공유한 사람만 볼 수 있어요.</p></div><button class="btn pri" data-a="newPriv" data-k="${k}">+ ${PK[k].n} 작성</button></div>
+<div class="tabs"><button class="${tab==='mine'?'on':''}" data-a="tab" data-k="${k}" data-v="mine">내가 쓴 글 ${S[k].mine.length}</button><button class="${tab==='shared'?'on':''}" data-a="tab" data-k="${k}" data-v="shared">공유받은 글 ${S[k].shared.length}</button></div>
+${l.length?`<section class="card"><ul class="list">${l.map(d=>`<li><span class="sp"><button data-a="viewPriv" data-k="${k}" data-id="${esc(d.id)}" style="border:0;background:none;padding:0;text-align:left;cursor:pointer;font-weight:600">${k==='rep'&&d.month?`<span class="chip">${esc(d.month)}</span> `:''}${k==='sug'&&d.cat?`<span class="chip">${esc(d.cat)}</span> `:''}${esc(d.title)}</button><br><span class="mut sm-t">${esc(nameOf(d.authorId))} · ${fmtT(d.at)} · 공유 ${(d.sharedWith||[]).length}명${(d.replies||[]).length?` · 의견 ${(d.replies||[]).length}`:''}</span></span></li>`).join('')}</ul></section>`:`<div class="empty">${tab==='mine'?'작성한 글이 없어요.':'공유받은 글이 없어요.'}</div>`}`;
+}
+
+/* ---------- members ---------- */
+function membersView(){
+ const pend=Object.keys(S.members).filter(u=>!S.approvals[u]),ok=approved(),rej=Object.keys(S.members).filter(u=>S.approvals[u]?.status==='rejected');
+ return `<div class="head"><h1>멤버</h1><span class="mut">승인된 멤버 ${ok.length}명</span></div>
+${S.admin?`<section class="card" style="margin-bottom:16px"><h2 style="margin-bottom:6px">가입 신청 ${pend.length}</h2>${pend.length?`<ul class="list">${pend.map(u=>`<li>${av(u)}<span class="sp"><b>${esc(nameOf(u))}</b><br><span class="mut sm-t">${esc(S.members[u].role||'')} · ${fmtT(S.members[u].at)}</span></span><button class="btn sm pri" data-a="approve" data-id="${esc(u)}">승인</button><button class="btn sm dan" data-a="reject" data-id="${esc(u)}">거절</button></li>`).join('')}</ul>`:'<p class="mut">대기 중인 신청이 없어요.</p>'}</section>`:''}
+<section class="card"><ul class="list">${ok.map(u=>`<li>${av(u)}<span class="sp"><b>${esc(nameOf(u))}</b>${u===S.me?' <span class="mut sm-t">(나)</span>':''}<br><span class="mut sm-t">${esc(S.members[u].role||'')}</span></span>${u!==S.me?`<button class="btn sm" data-a="dm" data-id="${esc(u)}">대화</button>`:''}${S.approvals[u]?.role==='admin'?'<span class="chip">관리자</span>':''}${S.admin&&u!==S.me?`<button class="btn sm" data-a="setRole" data-id="${esc(u)}">${S.approvals[u]?.role==='admin'?'관리자 해제':'관리자로'}</button><button class="btn sm dan" data-a="reject" data-id="${esc(u)}">내보내기</button>`:''}</li>`).join('')}</ul></section>
+${S.admin&&rej.length?`<section class="card" style="margin-top:16px"><h2 style="margin-bottom:6px">거절·내보낸 멤버</h2><ul class="list">${rej.map(u=>`<li>${av(u)}<span class="sp">${esc(nameOf(u))}</span><button class="btn sm" data-a="approve" data-id="${esc(u)}">다시 승인</button></li>`).join('')}</ul></section>`:''}`;
+}
+
+/* ---------- modals ---------- */
+let mSubmit=null;
+function modal(html,onSubmit){$('#modal').innerHTML=html;setupEditors($('#modal'));$('#ov').classList.add('on');mSubmit=onSubmit;setTimeout(()=>$('#modal input:not([type=checkbox]):not([hidden]),#modal .ed,#modal button')?.focus(),30)}
+function closeModal(){$('#ov').classList.remove('on');$('#modal').innerHTML='';mSubmit=null}
+function ask(text,yes){modal(`<h2>${text}</h2><div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri dan" type="button" id="yes">확인</button></div>`);$('#yes').onclick=()=>{closeModal();yes()}}
+const picks=(name,sel=[],pool=approved().filter(u=>u!==S.me))=>pool.length?`<div class="picks">${pool.map(u=>`<label><input type="checkbox" name="${name}" value="${esc(u)}" ${sel.includes(u)?'checked':''}>${esc(nameOf(u))}</label>`).join('')}</div>`:'<p class="mut sm-t">선택할 수 있는 멤버가 없어요.</p>';
+const projSel=(v='',onlyEdit=false)=>`<select name="projectId"><option value="">전체 공개 (모든 멤버)</option>${S.projects.filter(p=>!onlyEdit||canEditP(p)).map(p=>`<option value="${esc(p.id)}" ${v===p.id?'selected':''}>${esc(p.title)} 멤버만</option>`).join('')}</select>`;
+const fd=f=>{const o={};new FormData(f).forEach((v,k)=>{if(k in o){o[k]=[].concat(o[k],v)}else o[k]=v});return o};
+const arr=v=>v==null?[]:[].concat(v);
+
+function projectModal(p){
+ const pool=approved().filter(u=>u!==S.me&&u!==p?.ownerId);
+ const lvl=u=>p?((p.editors||[]).includes(u)?'edit':(p.viewers||[]).includes(u)?'view':'none'):'none';
+ modal(`<form id="mf"><h2>${p?'프로젝트 설정':'새 프로젝트'}</h2>
+<label class="f" for="pt">이름</label><input id="pt" name="title" required maxlength="60" value="${esc(p?.title||'')}">
+<label class="f" for="pd">설명</label><textarea id="pd" name="desc" style="min-height:70px">${esc(p?.desc||'')}</textarea>
+<label class="f">색</label>${swatches('color',col(p?.color)||PAL[S.projects.length%PAL.length])}
+<label class="f">참여 권한</label><p class="mut sm-t" style="margin:0 0 6px">편집: 업무 추가·수정 가능 / 보기: 읽기만 / 숨김: 프로젝트가 안 보여요</p>
+<div style="max-height:260px;overflow:auto">${pool.length?pool.map(u=>`<div class="acc"><span>${esc(nameOf(u))} <span class="mut sm-t">${esc(S.members[u]?.role||'')}</span></span><select class="accs" data-uid="${esc(u)}" aria-label="${esc(nameOf(u))} 권한"><option value="edit" ${lvl(u)==='edit'?'selected':''}>편집</option><option value="view" ${lvl(u)==='view'?'selected':''}>보기</option><option value="none" ${lvl(u)==='none'?'selected':''}>숨김</option></select></div>`).join(''):'<p class="mut sm-t">아직 다른 승인된 멤버가 없어요.</p>'}</div>
+<div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">저장</button></div></form>`,async f=>{
+  const o=fd(f),owner=p?.ownerId||S.me,ed=[owner],vw=[];
+  $$('.accs').forEach(s=>{if(s.value==='edit')ed.push(s.dataset.uid);else if(s.value==='view')vw.push(s.dataset.uid)});
+  const id=p?.id||nid('p');const doc={title:o.title.trim(),desc:o.desc.trim(),color:o.color||PAL[0],ownerId:owner,editors:ed,viewers:vw,members:[...ed,...vw],createdAt:p?.createdAt||Date.now(),updatedAt:Date.now()};
+  if(await w(()=>S.db.doc('projects/'+id).set(doc))){closeModal();location.hash='project-'+id}});
+}
+function taskModal(t){
+ const p=projOf(t.projectId),can=canEditP(p),mine=(t.assignees||[]).includes(S.me);
+ if(!can){modal(`<h2>${esc(t.title)}</h2><p class="mut">${esc(p?.title)} · ${stLabel(t.status)}${t.due?' · 마감 '+fmtD(t.due):''}</p><div class="sec"><h3>담당</h3>${(t.assignees||[]).map(u=>`<span class="chip">@${esc(nameOf(u))}</span>`).join(' ')||'없음'}</div>${hasRich(t.desc)?`<div class="sec"><h3>메모</h3>${rich(t.desc)}</div>`:''}
+<div class="act">${mine?`<form id="mf" class="row"><select name="status">${STATUS.map(s=>`<option value="${s[0]}" ${t.status===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select><button class="btn pri">상태 저장</button></form>`:''}<button class="btn" type="button" data-a="close">닫기</button></div>`,async f=>{if(await w(()=>S.db.doc('tasks/'+t.id).update({status:fd(f).status,updatedAt:Date.now()})))closeModal()});return}
+ const pool=[...new Set([...(p.editors||[]),...(p.viewers||[])])];
+ modal(`<form id="mf"><p class="mut sm-t" style="margin:0">${esc(p.title)}</p><h2>할 일 수정</h2>
+<label class="f" for="tt">제목</label><input id="tt" name="title" required value="${esc(t.title)}">
+<div class="grid g2" style="gap:8px"><div><label class="f" for="ts">진행상황</label><select id="ts" name="status">${STATUS.map(s=>`<option value="${s[0]}" ${t.status===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></div><div><label class="f" for="tdue">마감일</label><input id="tdue" type="date" name="due" value="${esc(t.due||'')}"></div></div>
+<label class="f">담당자</label>${picks('as',t.assignees||[],pool)}
+<label class="f" for="tdesc">메모</label><textarea class="rt" id="tdesc" name="desc" placeholder="세부 내용, 참고 자료를 적어 주세요">${esc(t.desc||'')}</textarea>
+<div class="act"><button class="btn dan" type="button" id="tdel" style="margin-right:auto">삭제</button><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">저장</button></div></form>`,async f=>{
+  const o=fd(f);if(await w(()=>S.db.doc('tasks/'+t.id).update({title:o.title.trim(),status:o.status,due:o.due||'',assignees:arr(o.as),desc:o.desc,updatedAt:Date.now()})))closeModal()});
+ $('#tdel').onclick=()=>ask('이 할 일을 삭제할까요?',()=>w(()=>S.db.doc('tasks/'+t.id).delete()));
+}
+function eventModal(e,date){
+ const can=!e||e.priv||e.by===S.me||S.admin;
+ modal(`<form id="mf"><h2>${e?'일정':'새 일정'}</h2><fieldset ${can?'':'disabled'} style="border:0;padding:0;margin:0">
+<label class="f" for="et">제목</label><input id="et" name="title" required value="${esc(e?.title||'')}">
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px"><div><label class="f" for="ed">날짜</label><input id="ed" type="date" name="date" required value="${esc(e?.date||date||today())}"></div><div><label class="f" for="es">시작</label><input id="es" type="time" name="start" value="${esc(e?.start||'')}"></div><div><label class="f" for="ee">종료</label><input id="ee" type="time" name="end" value="${esc(e?.end||'')}"></div></div>
+<label class="f" for="esc">공개 범위</label><select id="esc" name="projectId"><option value="__private" ${e?.priv?'selected':''}>나만 보기 (다른 사람에게 안 보여요)</option><option value="" ${!e||(!e.priv&&!e.projectId)?'selected':''}>공유 일정 · 모든 멤버</option>${S.projects.map(p=>`<option value="${esc(p.id)}" ${!e?.priv&&e?.projectId===p.id?'selected':''}>공유 일정 · ${esc(p.title)} 멤버만</option>`).join('')}</select>
+<label class="f">색</label>${swatches('color',e?.color?col(e.color):'','<label title="프로젝트 색 따르기" class="auto"><input type="radio" name="color" value="" '+(e?.color?'':'checked')+' aria-label="자동"><span>자동</span></label>')}
+</fieldset><label class="f" for="en">메모</label>${can?`<textarea class="rt" id="en" name="note">${esc(e?.note||'')}</textarea>`:(hasRich(e?.note)?rich(e.note):'<p class="mut">없음</p>')}
+${e&&!e.priv?`<p class="mut sm-t">등록: ${esc(nameOf(e.by))}</p>`:''}
+<div class="act">${e&&can?`<button class="btn dan" type="button" id="edel" style="margin-right:auto">삭제</button>`:''}<button class="btn" type="button" data-a="close">닫기</button>${can?'<button class="btn pri">저장</button>':''}</div></form>`,async f=>{
+  const o=fd(f),id=e?.id||nid('e'),priv=o.projectId==='__private';const doc={title:o.title.trim(),date:o.date,start:o.start||'',end:o.end||'',projectId:priv?'':(o.projectId||''),color:o.color||'',note:o.note||'',by:e?.by||S.me,at:e?.at||Date.now()};
+  if(await w(()=>(priv?pRef(id):S.db.doc('events/'+id)).set(doc))){if(e&&!!e.priv!==priv)await w(()=>(e.priv?pRef(e.id):S.db.doc('events/'+e.id)).delete());S.calSel=o.date;closeModal()}});
+ if(e&&can)$('#edel').onclick=()=>ask('이 일정을 삭제할까요?',()=>w(()=>(e.priv?pRef(e.id):S.db.doc('events/'+e.id)).delete()));
+}
+function meetingModal(m){
+ modal(`<form id="mf"><h2>${m?'회의록 수정':'새 회의록'}</h2>
+<div class="grid g2" style="gap:8px"><div><label class="f" for="mt">회의 제목</label><input id="mt" name="title" required value="${esc(m?.title||'')}"></div><div><label class="f" for="md">날짜</label><input id="md" type="date" name="date" value="${esc(m?.date||today())}"></div></div>
+<label class="f">공개 범위</label>${projSel(m?.projectId||'')}
+<label class="f">참석자</label>${picks('att',m?.attendees||[S.me],approved())}
+<label class="f" for="ma">안건</label><textarea class="rt" id="ma" name="agenda">${esc(m?.agenda||'')}</textarea>
+<label class="f" for="mc">논의 내용</label><textarea class="rt" id="mc" name="content">${esc(m?.content||'')}</textarea>
+<label class="f" for="mdc">결정 사항</label><textarea class="rt" id="mdc" name="decisions">${esc(m?.decisions||'')}</textarea>
+<label class="f" for="mr">해결 못한 남은 안건</label><textarea class="rt" id="mr" name="remain" placeholder="다음 회의에서 다시 다룰 안건">${esc(m?.remain||'')}</textarea>
+<label class="f" for="mn">다음에 할 일</label><textarea class="rt" id="mn" name="next">${esc(m?.next||'')}</textarea>
+<div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">저장</button></div></form>`,async f=>{
+  const o=fd(f),id=m?.id||nid('m');if(await w(()=>S.db.doc('meetings/'+id).set({title:o.title.trim(),date:o.date,projectId:o.projectId||'',attendees:arr(o.att),agenda:o.agenda,content:o.content,decisions:o.decisions,remain:o.remain||'',next:o.next,by:m?.by||S.me,at:m?.at||Date.now(),updatedAt:Date.now()})))closeModal()});
+}
+function viewMeeting(m){const p=projOf(m.projectId),can=m.by===S.me||S.admin||canEditP(p);
+ const sec=(t,v,c='')=>hasRich(v)?`<div class="sec ${c}"><h3>${t}</h3>${rich(v)}</div>`:'';
+ modal(`<p class="mut sm-t" style="margin:0">${fmtD(m.date)} · ${esc(p?.title||'전체 공개')} · 작성 ${esc(nameOf(m.by))}</p><h2>${esc(m.title)}</h2>
+<div class="sec"><h3>참석자</h3>${(m.attendees||[]).map(u=>`<span class="chip">${esc(nameOf(u))}</span>`).join(' ')||'-'}</div>${sec('안건',m.agenda)}${sec('논의 내용',m.content)}${sec('결정 사항',m.decisions)}${sec('해결 못한 남은 안건',m.remain,'remain')}${sec('다음에 할 일',m.next)}
+<div class="act">${can?`<button class="btn dan" type="button" id="mdel" style="margin-right:auto">삭제</button><button class="btn" type="button" id="medit">수정</button>`:''}<button class="btn pri" type="button" data-a="close">닫기</button></div>`);
+ if(can){$('#medit').onclick=()=>meetingModal(m);$('#mdel').onclick=()=>ask('회의록을 삭제할까요?',()=>w(()=>S.db.doc('meetings/'+m.id).delete()))}
+}
+function privModal(k,d){
+ modal(`<form id="mf"><h2>${PK[k].n} ${d?'수정':'작성'}</h2>
+${k==='rep'?`<label class="f" for="pm">대상 월</label><input id="pm" type="month" name="month" value="${esc(d?.month||today().slice(0,7))}">`:`<label class="f" for="pc">분류</label><select id="pc" name="cat">${['건의','불편 사항','아이디어','기타'].map(c=>`<option ${d?.cat===c?'selected':''}>${c}</option>`).join('')}</select>`}
+${k==='rep'?`<label class="f" for="pt2">팀 이름</label><input id="pt2" name="title" required maxlength="60" value="${esc(d?.title||'')}" placeholder="예: 찬양팀">
+<label class="f" for="pmem">팀원</label><input id="pmem" name="team" value="${esc(d?.team||'')}" placeholder="예: 김OO, 이OO, 박OO">
+${REP.map(([n,l,ph])=>`<label class="f" for="r-${n}">${l}</label><textarea class="rt" id="r-${n}" name="${n}" placeholder="${ph}">${esc(d?.[n]||'')}</textarea>`).join('')}`
+:`<label class="f" for="pt2">제목</label><input id="pt2" name="title" required value="${esc(d?.title||'')}"><label class="f" for="p4">내용</label><textarea class="rt" id="p4" name="body">${esc(d?.body||'')}</textarea>`}
+<label class="f">공유할 사람</label>${picks('share',d?.sharedWith||[])}<p class="mut sm-t" style="margin:6px 0 0">선택한 사람과 나만 볼 수 있어요.</p>
+<div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">${d?'저장':'제출'}</button></div></form>`,async f=>{
+  const o=fd(f),id=d?.id||nid(k);const doc={...(k==='rep'?{month:o.month,team:(o.team||'').trim(),...Object.fromEntries(REP.map(([n])=>[n,o[n]||'']))}:{cat:o.cat,body:o.body}),title:o.title.trim(),sharedWith:arr(o.share),authorId:S.me,at:d?.at||Date.now(),updatedAt:Date.now(),replies:d?.replies||[]};
+  if(await w(()=>S.db.doc(PK[k].c+'/'+id).set(doc)))closeModal()});
+}
+function viewPriv(k,d){
+ const mine=d.authorId===S.me,sec=(t,v)=>hasRich(v)?`<div class="sec"><h3>${t}</h3>${rich(v)}</div>`:'';
+ modal(`<p class="mut sm-t" style="margin:0">${esc(nameOf(d.authorId))} · ${fmtT(d.at)}${d.month?' · '+esc(d.month):''}${d.cat?' · '+esc(d.cat):''}</p><h2>${esc(d.title)}</h2>
+${k==='rep'?(d.team?`<div class="sec"><h3>팀원</h3><p style="margin:0">${esc(d.team)}</p></div>`:'')+REP.map(([n,l])=>sec(l,d[n])).join('')+sec('이번 달 한 일',d.done)+sec('다음 달 계획',d.plan)+sec('이슈 · 요청 사항',d.issue):sec('내용',d.body)}
+<div class="sec"><h3>공유 대상</h3>${(d.sharedWith||[]).map(u=>`<span class="chip">${esc(nameOf(u))}</span>`).join(' ')||'나만 보기'}</div>
+<div class="sec"><h3>의견</h3>${(d.replies||[]).map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b class="sm-t">${esc(nameOf(r.by))}</b> <span class="mut sm-t">${fmtT(r.at)}</span><div class="prose">${esc(r.text)}</div></div>`).join('')||'<p class="mut sm-t" style="margin:0">아직 의견이 없어요.</p>'}
+<form id="mf" class="row" style="margin-top:8px"><input name="reply" required placeholder="의견 남기기" class="sp" style="flex:1"><button class="btn pri">등록</button></form></div>
+<div class="act">${mine?`<button class="btn dan" type="button" id="pdel" style="margin-right:auto">삭제</button><button class="btn" type="button" id="pedit">수정</button>`:''}<button class="btn" type="button" data-a="close">닫기</button></div>`,async f=>{
+  const t=fd(f).reply.trim();if(!t)return;const r=[...(d.replies||[]),{by:S.me,text:t,at:Date.now()}];
+  if(await w(()=>S.db.doc(PK[k].c+'/'+d.id).update({replies:r})))viewPriv(k,{...d,replies:r})});
+ if(mine){$('#pedit').onclick=()=>privModal(k,d);$('#pdel').onclick=()=>ask('삭제할까요?',()=>w(()=>S.db.doc(PK[k].c+'/'+d.id).delete()))}
+}
+function chatModal(){
+ modal(`<form id="mf"><h2>새 대화</h2><p class="mut sm-t" style="margin:4px 0 0">한 명을 고르면 개인 대화, 여러 명이면 단체 대화가 돼요.</p>
+<label class="f">대화 상대</label>${picks('mem')}<label class="f" for="cn">단체방 이름 (선택)</label><input id="cn" name="name" maxlength="40">
+<div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">시작</button></div></form>`,async f=>{
+  const o=fd(f),ms=arr(o.mem);if(!ms.length){toast('대화 상대를 골라 주세요');return}
+  if(ms.length===1){closeModal();openDM(ms[0]);return}
+  const id=nid('c');if(await w(()=>S.db.doc('chats/'+id).set({type:'group',name:(o.name||'').trim()||[S.me,...ms].map(nameOf).join(', ').slice(0,40),members:[S.me,...ms],by:S.me,at:Date.now(),lastAt:0,lastText:'',lastFrom:''}))){closeModal();openChat(id)}});
+}
+async function openDM(u){
+ let c=S.chats.find(x=>x.type==='dm'&&(x.members||[]).includes(u)&&(x.members||[]).includes(S.me)&&(u!==S.me||x.members.length===1));
+ if(!c){const key=[S.me,u].sort().join('|');let h=0;for(const ch of key)h=(h*131+ch.charCodeAt(0))%2147483647;const id='dm'+h.toString(36)+key.length.toString(36);
+  const ms=[...new Set([S.me,u])];if(!await w(()=>S.db.doc('chats/'+id).set({type:'dm',members:ms,by:S.me,at:Date.now(),lastAt:0,lastText:'',lastFrom:''})))return;c={id}}
+ location.hash='chat';openChat(c.id);
+}
+function openChat(id){
+ if(S.chatId===id&&S.msgUnsub)return;S.msgUnsub?.();S.chatId=id;S.msgs=[];sched();
+ S.msgUnsub=S.db.collection('chats/'+id+'/msgs').orderBy('at','desc').limit(200).onSnapshot(s=>{S.msgs=s.docs.map(d=>({id:d.id,...d.data()})).reverse();markRead();sched()},e=>console.warn(e));
+}
+let rt=0;function markRead(){const c=S.chats.find(x=>x.id===S.chatId);if(!c||!c.lastAt||(S.reads[c.id]||0)>=c.lastAt||route().r!=='chat')return;clearTimeout(rt);rt=setTimeout(()=>{S.reads={...S.reads,[c.id]:c.lastAt};w(()=>S.db.doc('data/users/'+S.me+'/state').set({reads:S.reads}),'')},400)}
+
+/* ---------- actions ---------- */
+const A={
+ close:closeModal,
+ selfApprove:()=>w(()=>S.db.doc('approvals/'+S.me).set({status:'approved',by:S.me,at:Date.now()})),
+ approve:b=>w(()=>S.db.doc('approvals/'+b.dataset.id).set({status:'approved',by:S.me,at:Date.now()})),
+ reject:b=>ask(`${esc(nameOf(b.dataset.id))}님을 ${S.approvals[b.dataset.id]?'내보낼':'거절할'}까요?`,()=>w(()=>S.db.doc('approvals/'+b.dataset.id).set({status:'rejected',by:S.me,at:Date.now()}))),
+ newProject:()=>projectModal(null),
+ editProject:b=>projectModal(projOf(b.dataset.id)),
+ delProject:b=>ask('프로젝트와 그 안의 모든 할 일을 삭제할까요?',async()=>{const id=b.dataset.id;for(const t of S.tasks.filter(t=>t.projectId===id))await w(()=>S.db.doc('tasks/'+t.id).delete());if(await w(()=>S.db.doc('projects/'+id).delete()))location.hash='projects'}),
+ addTask:addTask,
+ rmAs:b=>{S.qaAs=S.qaAs.filter(u=>u!==b.dataset.id);$('#qaChips').innerHTML=chipsHtml()},
+ openTask:b=>{const t=S.tasks.find(x=>x.id===b.dataset.id);if(t)taskModal(t)},
+ calMove:b=>{const [y,m]=(S.cal||today().slice(0,7)).split('-').map(Number);const d=new Date(y,m-1+Number(b.dataset.d),1);S.cal=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;render()},
+ calShow:b=>{S.calShow={...S.calShow,[b.dataset.k]:!S.calShow[b.dataset.k]};try{localStorage.setItem('calShow',JSON.stringify(S.calShow))}catch{}render()},
+ dark:b=>{S.skin=S.skin==='mono'?'light':'mono';document.documentElement.dataset.skin=S.skin;try{localStorage.setItem('skin',S.skin)}catch{}render();if(b.closest('#modal'))moreSheet()},
+ more:moreSheet,
+ authMode:b=>{S.authMode=b.dataset.k;S.authMsg='';render()},
+ logout:()=>ask('로그아웃할까요?',async()=>{await FB.signOut();location.reload()}),
+ setRole:b=>{const u=b.dataset.id,a=S.approvals[u]||{};w(()=>S.db.doc('approvals/'+u).set({...a,status:'approved',role:a.role==='admin'?'':'admin',by:S.me,at:Date.now()}))},
+ profile:profileModal,
+ go:b=>{closeModal();location.hash=b.dataset.h},
+ fTab:b=>{S.fTab={...S.fTab,[b.dataset.k]:b.dataset.v};render()},
+ folders:b=>foldersModal(b.dataset.k),
+ calToday:()=>{S.cal=null;S.calSel=today();render()},
+ calDay:b=>{S.calSel=b.dataset.d;render()},
+ newEvent:b=>eventModal(null,b.dataset.d),
+ editEvent:b=>{const e=allEv().find(x=>x.id===b.dataset.id&&!!x.priv===!!b.dataset.p);if(e)eventModal(e)},
+ newChat:chatModal, openChat:b=>openChat(b.dataset.id), dm:b=>openDM(b.dataset.id),
+ newMeeting:()=>meetingModal(null), viewMeeting:b=>{const m=S.meetings.find(x=>x.id===b.dataset.id);if(m)viewMeeting(m)},
+ newLink:()=>modal(`<form id="mf"><h2>링크 공유</h2><label class="f" for="ln">이름</label><input id="ln" name="name" required placeholder="예: 2분기 예산안 (구글 시트)"><label class="f" for="lu">주소</label><input id="lu" name="url" type="url" required placeholder="https://drive.google.com/..."><label class="f">공개 범위</label>${projSel(S.fProj&&S.fProj!=='__none'?S.fProj:'')}<div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">추가</button></div></form>`,async f=>{const o=fd(f);if(!o.url.startsWith('https://')){toast('https:// 로 시작하는 주소만 넣을 수 있어요');return}const id=nid('f');if(await w(()=>S.db.doc('files/'+id).set({kind:'link',name:o.name.trim(),url:o.url.trim(),projectId:o.projectId||'',by:S.me,at:Date.now()})))closeModal()}),
+ delFile:b=>ask('이 자료를 목록에서 삭제할까요?',async()=>{const f=S.files.find(x=>x.id===b.dataset.id);if(await w(()=>S.db.doc('files/'+f.id).delete())&&f.assetId&&S.assets){try{await S.assets.delete(f.assetId)}catch{}}}),
+ tab:b=>{S.tabs[b.dataset.k]=b.dataset.v;render()},
+ newPriv:b=>privModal(b.dataset.k),
+ viewPriv:b=>{const k=b.dataset.k,d=[...S[k].mine,...S[k].shared].find(x=>x.id===b.dataset.id);if(d)viewPriv(k,d)},
+};
+async function addTask(){
+ const {id}=route(),inp=$('#qa');let title=inp.value.replace(/@\S*/g,'').replace(/\s+/g,' ').trim();if(!title){toast('할 일을 입력해 주세요');return}
+ const tid=nid('t');if(await w(()=>S.db.doc('tasks/'+tid).set({projectId:id,title,assignees:[...S.qaAs],status:'todo',due:$('#qaDue').value||'',desc:'',by:S.me,createdAt:Date.now(),updatedAt:Date.now()}))){inp.value='';$('#qaDue').value='';S.qaAs=[];$('#qaChips').innerHTML='';inp.focus()}
+}
+/* @mention */
+let mIdx=0,mList=[];
+function mention(){
+ const inp=$('#qa'),box=$('#mention');if(!inp||!box)return;const pre=inp.value.slice(0,inp.selectionStart),mm=pre.match(/@([^\s@]*)$/);
+ if(!mm){box.hidden=true;return}const p=projOf(route().id),pool=[...new Set([...(p.editors||[]),...(p.viewers||[])])];
+ mList=pool.filter(u=>!S.qaAs.includes(u)&&nameOf(u).toLowerCase().includes(mm[1].toLowerCase()));if(!mList.length){box.hidden=true;return}
+ mIdx=Math.min(mIdx,mList.length-1);box.innerHTML=mList.map((u,i)=>`<li class="${i===mIdx?'on':''}" data-u="${esc(u)}">@${esc(nameOf(u))} <span class="mut sm-t">${esc(S.members[u]?.role||'')}</span></li>`).join('');box.hidden=false;
+}
+function pickMention(u){const inp=$('#qa'),c=inp.selectionStart,pre=inp.value.slice(0,c).replace(/@([^\s@]*)$/,''),post=inp.value.slice(c);inp.value=pre+post;S.qaAs.push(u);$('#qaChips').innerHTML=chipsHtml();$('#mention').hidden=true;inp.focus();inp.setSelectionRange(pre.length,pre.length)}
+
+document.addEventListener('click',e=>{
+ const li=e.target.closest('#mention li');if(li){pickMention(li.dataset.u);return}
+ if(e.target.id==='ov'){closeModal();return}
+ const b=e.target.closest('[data-a]');if(!b||b.tagName==='SELECT'||b.type==='checkbox')return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b)}
+});
+document.addEventListener('change',e=>{const b=e.target;
+ if(b.dataset.a==='status')w(()=>S.db.doc('tasks/'+b.dataset.id).update({status:b.value,updatedAt:Date.now()}));
+ else if(b.dataset.a==='toggleDone'){S.showDone=b.checked;render()}
+ else if(b.dataset.a==='fProj'){S.fProj=b.value;render()}
+ else if(b.dataset.a==='moveF'){const k=b.dataset.k,m={...S.fd[MK[k]]};if(b.value)m[b.dataset.id]=b.value;else delete m[b.dataset.id];saveFd({...S.fd,[MK[k]]:m})}
+ else if(b.id==='upl')upload([...b.files]);
+});
+document.addEventListener('input',e=>{if(e.target.id==='qa'){mIdx=0;mention()}});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('#ov').classList.contains('on')){closeModal();return}
+ if(e.target.id!=='qa')return;const box=$('#mention');
+ if(box&&!box.hidden){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();mIdx=(mIdx+(e.key==='ArrowDown'?1:-1)+mList.length)%mList.length;mention()}else if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();pickMention(mList[mIdx])}}
+ else if(e.key==='Enter'&&!e.isComposing){e.preventDefault();addTask()}
+});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;
+ if(f.id==='authf'){authSubmit(f);return}
+ if(f.id==='signup'){const o=fd(f);if(!o.name.trim())return;if(await w(()=>S.db.doc('members/'+S.me).set({name:o.name.trim(),role:(o.role||'').trim(),at:Date.now()}))&&S.admin)await w(()=>S.db.doc('approvals/'+S.me).set({status:'approved',by:S.me,at:Date.now()}));return}
+ if(f.id==='sendf'){const i=$('#chatIn'),t=i.value.trim();if(!t||!S.chatId)return;i.value='';const now=Date.now(),cid=S.chatId;
+  if(await w(()=>S.db.collection('chats/'+cid+'/msgs').doc(nid('m')).set({from:S.me,text:t.slice(0,4000),at:now}),'메시지를 보내지 못했어요'))w(()=>S.db.doc('chats/'+cid).update({lastAt:now,lastText:t.slice(0,80),lastFrom:S.me}),'');return}
+ if(mSubmit&&f.id==='mf'){const btn=f.querySelector('button.pri:not([type=button])');if(btn)btn.disabled=true;try{await mSubmit(f)}finally{if(btn)btn.disabled=false}}
+});
+async function upload(fs){
+ for(const f of fs){toast(`${f.name} 올리는 중…`);try{const r=await S.assets.upload(f);const id=nid('f');
+  await S.db.doc('files/'+id).set({kind:'file',name:f.name,assetId:r.id,url:r.url,size:r.sizeBytes||f.size,type:r.contentType||f.type,projectId:S.fProj&&S.fProj!=='__none'?S.fProj:'',by:S.me,at:Date.now()});toast(`${f.name} 올렸어요`)}
+  catch(e){console.warn(e);toast(`${f.name}: 올리지 못했어요 (32MB 이하 이미지·PDF·문서만 가능)`)}}
+}
+window.addEventListener('hashchange',()=>{S.qaAs=[];if(route().r==='chat')markRead();render();scrollTo(0,0)});
+
+/* ---------- data ---------- */
+const rows=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+function sub(q,fn,key){return q.onSnapshot(s=>{fn(s);if(key&&!s.metadata.fromCache)S.loaded[key]=1;else if(key&&s.size)S.loaded[key]=1;sched()},e=>{console.warn(e);if(key){S.loaded[key]=1;sched()}})}
+function start(){
+ if(S.started)return;S.started=true;const db=S.db,me=S.me;
+ sub(db.collection('projects').where('members','array-contains',me),s=>S.projects=rows(s).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)));
+ sub(db.collection('tasks'),s=>S.tasks=rows(s));
+ sub(db.collection('events'),s=>S.events=rows(s));
+ sub(db.doc('data/users/'+me+'/state').collection('events'),s=>S.pevents=rows(s));
+ sub(db.doc('data/users/'+me+'/folders'),s=>{if(s.exists){const d=s.data();S.fd={proj:[...(d.proj||[])],chat:[...(d.chat||[])],pm:{...(d.pm||{})},cm:{...(d.cm||{})}}}});
+ sub(db.collection('meetings'),s=>S.meetings=rows(s));
+ sub(db.collection('files'),s=>S.files=rows(s));
+ sub(db.collection('chats').where('members','array-contains',me),s=>{S.chats=rows(s);markRead()});
+ sub(db.doc('data/users/'+me+'/state'),s=>{if(s.exists)S.reads={...(s.data().reads||{})}});
+ for(const k of ['rep','sug']){const c=db.collection(PK[k].c);
+  sub(c.where('authorId','==',me),s=>S[k].mine=rows(s));
+  sub(c.where('sharedWith','array-contains',me),s=>S[k].shared=rows(s).filter(d=>d.authorId!==me));}
+}
+async function init(){
+ const fb=window.FB;
+ if(!fb){S.err='앱을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';render();return}
+ if(fb.notConfigured){S.err='아직 Firebase 설정이 들어가지 않았어요. index.html 의 firebaseConfig 를 채워 주세요.';render();return}
+ if(!fb.user){S.auth=true;render();return}
+ S.db=fb.db;S.assets=fb.assets;S.me=fb.user.uid;S.email=fb.user.email||'';S.ownerEmail=fb.isOwner;
+ const tm=setTimeout(()=>{S.slow=true;sched()},10000);
+ const ok=k=>{S.loaded[k]=1;clearTimeout(tm)};
+ const setAdmin=()=>{S.admin=S.ownerEmail||S.approvals[S.me]?.role==='admin'};setAdmin();
+ S.db.collection('members').onSnapshot(s=>{S.members={};s.docs.forEach(d=>S.members[d.id]=d.data());ok('m');sched()},e=>{console.warn(e);ok('m');sched()});
+ S.db.collection('approvals').onSnapshot(s=>{S.approvals={};s.docs.forEach(d=>S.approvals[d.id]=d.data());setAdmin();ok('a');sched()},e=>{console.warn(e);ok('a');sched()});
+}
+const boot=()=>init().catch(e=>{console.warn(e);S.err='앱을 시작하지 못했어요. 페이지를 새로고침해 주세요.';render()});
+render();if(window.FB)boot();else window.addEventListener('fb-ready',boot,{once:true});
+if(false)init().catch(e=>{console.warn(e);S.err='앱을 시작하지 못했어요. 페이지를 새로고침해 주세요.';render()});
+}
+</script>
+</body>
+</html>
