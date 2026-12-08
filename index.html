@@ -199,6 +199,8 @@ a.card{color:inherit;text-decoration:none;transition:transform .15s,border-color
 .steps{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}.steps li{display:flex;gap:12px;align-items:flex-start;line-height:1.55}
 .stepn{flex:none;width:26px;height:26px;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:800;font-size:13px}
 .more-pf{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.more-pf summary{cursor:pointer;font-weight:650;color:var(--mut);min-height:36px;display:flex;align-items:center}
+.ptag{display:inline-flex;align-items:center;padding:1px 8px;margin:0 1px;background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)!important;text-decoration:none!important;font-weight:650;font-size:.94em;white-space:nowrap;cursor:pointer}.ptag:hover{background:color-mix(in srgb,var(--ink) 18%,transparent)}
+.tagm{min-width:220px;max-height:260px;overflow:auto}
 .sws{display:flex;flex-wrap:wrap;gap:8px}.sws label{position:relative;cursor:pointer}.sws input{position:absolute;opacity:0;width:1px;height:1px}
 .sws span{display:grid;place-items:center;width:32px;height:32px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:11px;font-weight:700}
 .sws .auto span{width:auto;padding:0 10px;background:var(--card)}
@@ -317,7 +319,7 @@ const OKT={B:1,STRONG:1,I:1,EM:1,U:1,S:1,STRIKE:1,H2:1,H3:1,P:1,DIV:1,BR:1,UL:1,
 function clean(h){if(!h)return'';if(!/[<>]/.test(h))return esc(h).replace(/\n/g,'<br>');
  const src=new DOMParser().parseFromString('<body>'+h,'text/html').body,out=document.createElement('div');
  const walk=(s,d)=>{for(const n of s.childNodes){if(n.nodeType===3){d.appendChild(document.createTextNode(n.nodeValue));continue}if(n.nodeType!==1)continue;const t=n.tagName;if(t==='SCRIPT'||t==='STYLE')continue;if(!OKT[t]){walk(n,d);continue}
-  const e=document.createElement(t);if(t==='A'){const u=safeUrl(n.getAttribute('href')||'');if(u){e.setAttribute('href',u);e.setAttribute('target','_blank');e.setAttribute('rel','noopener')}if(n.classList.contains('att'))e.className='att'}
+  const e=document.createElement(t);if(t==='A'){const hr=n.getAttribute('href')||'';if(/^#project-[A-Za-z0-9]{1,60}$/.test(hr)){e.setAttribute('href',hr);e.className='ptag';e.setAttribute('contenteditable','false');walk(n,e);d.appendChild(e);continue}const u=safeUrl(hr);if(u){e.setAttribute('href',u);e.setAttribute('target','_blank');e.setAttribute('rel','noopener')}if(n.classList.contains('att'))e.className='att'}
   if(t==='IMG'){const u=n.getAttribute('src')||'';if(!isMedia(u))continue;e.setAttribute('src',u);e.setAttribute('alt',(n.getAttribute('alt')||'').slice(0,100))}
   walk(n,e);d.appendChild(e)}};walk(src,out);return out.innerHTML}
 const textOf=h=>{if(!h)return'';if(!/[<>]/.test(h))return h;return new DOMParser().parseFromString('<body>'+h,'text/html').body.textContent.replace(/\s+/g,' ').trim()};
@@ -327,14 +329,26 @@ function setupEditors(root){
  for(const ta of root.querySelectorAll('textarea.rt')){
   const wrap=document.createElement('div');wrap.className='rte';
   wrap.innerHTML=`<div class="tb" role="toolbar" aria-label="서식"><button type="button" data-c="bold" title="굵게 (Ctrl+B)"><b>B</b></button><button type="button" data-c="italic" title="기울임 (Ctrl+I)"><i>I</i></button><button type="button" data-c="underline" title="밑줄 (Ctrl+U)"><u>U</u></button><button type="button" data-c="strikeThrough" title="취소선"><s>S</s></button><button type="button" data-c="h3" title="소제목">제목</button><button type="button" data-c="insertUnorderedList" title="글머리 목록">• 목록</button><button type="button" data-c="insertOrderedList" title="번호 목록">1. 목록</button><button type="button" data-c="quote" title="인용">인용</button><button type="button" data-c="link" title="링크">링크</button>${S.assets?`<button type="button" data-c="file" title="사진·파일 첨부">첨부</button>`:''}
-<div class="lk"><input type="url" placeholder="https://" aria-label="링크 주소"><button type="button" data-c="linkOk" class="btn sm pri">넣기</button></div><input type="file" multiple hidden></div><div class="ed" contenteditable="true" data-ph="${esc(ta.placeholder||'내용을 입력하세요')}"></div>`;
+<div class="lk"><input type="url" placeholder="https://" aria-label="링크 주소"><button type="button" data-c="linkOk" class="btn sm pri">넣기</button></div><input type="file" multiple hidden></div><div class="ed" contenteditable="true" data-ph="${esc(ta.placeholder||'내용을 입력하세요 · #으로 프로젝트 태그')}"></div>`;
   ta.hidden=true;ta.after(wrap);const ed=wrap.querySelector('.ed'),fi=wrap.querySelector('input[type=file]'),lk=wrap.querySelector('.lk');
   ed.innerHTML=clean(ta.value);let range=null;
   const sync=()=>{ta.value=hasRich(ed.innerHTML)?clean(ed.innerHTML):''};
   const save=()=>{const s=getSelection();if(s.rangeCount&&ed.contains(s.anchorNode))range=s.getRangeAt(0).cloneRange()};
   const restore=()=>{ed.focus();if(range){const s=getSelection();s.removeAllRanges();s.addRange(range)}};
   const ins=h=>{restore();document.execCommand('insertHTML',false,h);sync();save()};
-  ed.addEventListener('input',sync);ed.addEventListener('keyup',save);ed.addEventListener('mouseup',save);ed.addEventListener('blur',save);
+  ed.addEventListener('input',sync);
+  const tb=document.createElement('ul');tb.className='mention tagm';tb.hidden=true;wrap.style.position='relative';wrap.appendChild(tb);
+  let tIdx=0,tList=[],tQ='';
+  const tagQuery=()=>{const s=getSelection();if(!s.rangeCount||!s.isCollapsed)return null;const n=s.anchorNode;if(!n||n.nodeType!==3||!ed.contains(n))return null;const m=n.nodeValue.slice(0,s.anchorOffset).match(/(^|\s)#([^\s#]{0,30})$/);return m?{node:n,off:s.anchorOffset,q:m[2]}:null};
+  const tagShow=()=>{const t=tagQuery();if(!t){tb.hidden=true;return}tQ=t.q.toLowerCase();tList=S.projects.filter(p=>(p.title||'').toLowerCase().includes(tQ)).slice(0,8);if(!tList.length){tb.hidden=true;return}tIdx=Math.min(tIdx,tList.length-1);
+   tb.innerHTML=tList.map((p,i)=>`<li class="${i===tIdx?'on':''}" data-pid="${esc(p.id)}"><span class="dot" style="background:${col(p.color)};display:inline-block;margin-right:8px"></span>#${esc(p.title)}</li>`).join('');
+   const r=getSelection().getRangeAt(0).getBoundingClientRect(),wr=wrap.getBoundingClientRect();tb.style.top=Math.max(40,r.bottom-wr.top+6)+'px';tb.style.left=Math.max(0,Math.min(r.left-wr.left,wr.width-230))+'px';tb.hidden=false};
+  const tagPick=pid=>{const p=projOf(pid),t=tagQuery();if(!p||!t)return;const rg=document.createRange();rg.setStart(t.node,t.off-t.q.length-1);rg.setEnd(t.node,t.off);const s=getSelection();s.removeAllRanges();s.addRange(rg);
+   document.execCommand('insertHTML',false,`<a class="ptag" href="#project-${esc(p.id)}" contenteditable="false">#${esc(p.title)}</a>&nbsp;`);tb.hidden=true;sync();save()};
+  ed.addEventListener('input',()=>{tIdx=0;tagShow()});
+  ed.addEventListener('keydown',e=>{if(tb.hidden)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();tIdx=(tIdx+(e.key==='ArrowDown'?1:-1)+tList.length)%tList.length;tagShow()}else if((e.key==='Enter'||e.key==='Tab')&&!e.isComposing){e.preventDefault();tagPick(tList[tIdx].id)}else if(e.key==='Escape'){e.stopPropagation();tb.hidden=true}});
+  ed.addEventListener('blur',()=>setTimeout(()=>{tb.hidden=true},200));
+  tb.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();tagPick(li.dataset.pid)}});ed.addEventListener('keyup',save);ed.addEventListener('mouseup',save);ed.addEventListener('blur',save);
   const up=async files=>{for(const f of files){toast(`${f.name} 올리는 중…`);try{const r=await S.assets.upload(f);const u=r.url;
    ins((r.contentType||f.type||'').startsWith('image/')&&!/svg/.test(r.contentType||'')?`<img src="${u}" alt="${esc(f.name)}"><br>`:`<a class="att" href="${u}">${esc(f.name)}</a>&nbsp;`);toast(`${f.name} 첨부했어요`)}
    catch(e){console.warn(e);toast(`${f.name}: 첨부하지 못했어요 (32MB 이하 이미지·PDF·문서만 가능)`)}}};
@@ -543,8 +557,8 @@ function projectView(id){
 ${can?`<div class="qa" style="margin-bottom:8px"><input id="qa" data-keep autocomplete="off" placeholder="할 일 입력 후 @이름 으로 담당자 지정"><input id="qaDue" data-keep type="date" aria-label="마감일"><button class="btn pri" data-a="addTask">추가</button><ul class="mention" id="mention" hidden></ul></div>
 <div class="row" id="qaChips" style="margin-bottom:16px">${chipsHtml()}</div>`:''}
 <div class="board">${STATUS.map(s=>{const l=ts.filter(t=>t.status===s[0]).sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1);return `<div class="col"><h3><span class="dot" style="background:${stColor(s[0])}"></span>${s[1]}<span class="mut">${l.length}</span></h3>${l.map(t=>`<div class="task"><button class="t" data-a="openTask" data-id="${esc(t.id)}">${esc(t.title)}</button><div class="m">${(t.assignees||[]).map(u=>`<span class="chip">@${esc(nameOf(u))}</span>`).join('')}${t.due?`<span class="${t.due<today()&&t.status!=='done'?'':'mut'}" style="${t.due<today()&&t.status!=='done'?'color:var(--red);font-weight:700':''}">${fmtD(t.due)}</span>`:''}<span class="sp"></span>${statusSel(t)}</div></div>`).join('')||`<p class="mut sm-t" style="margin:4px">비어 있음</p>`}</div>`}).join('')}</div>
-<div class="grid g2" style="margin-top:24px"><section class="card"><h2 style="margin-bottom:6px">회의록</h2>${mt.length?`<ul class="list">${mt.map(m=>`<li><button data-a="viewMeeting" data-id="${esc(m.id)}" class="sp" style="border:0;background:none;text-align:left;cursor:pointer;font-weight:600;padding:0">${esc(m.title)}</button><span class="mut sm-t">${fmtD(m.date)}</span></li>`).join('')}</ul>`:'<p class="mut">없음</p>'}</section>
-<section class="card"><h2 style="margin-bottom:6px">자료</h2>${fs.length?`<ul class="list">${fs.map(fileLi).join('')}</ul>`:'<p class="mut">없음</p>'}</section></div>`;
+<div class="grid g2" style="margin-top:24px"><section class="card"><div class="row" style="margin-bottom:6px"><h2 class="sp">내용</h2><button type="button" class="btn sm" data-a="newMeetingP" data-id="${esc(id)}">+ 내용</button></div>${mt.length?`<ul class="list">${mt.map(m=>`<li><button data-a="viewMeeting" data-id="${esc(m.id)}" class="sp" style="border:0;background:none;text-align:left;cursor:pointer;font-weight:600;padding:0">${esc(m.title)}</button><span class="mut sm-t">${fmtD(m.date)}</span></li>`).join('')}</ul>`:'<p class="mut">없음</p>'}</section>
+<section class="card"><div class="row" style="margin-bottom:6px"><h2 class="sp">자료</h2><button type="button" class="btn sm" data-a="newLinkP" data-id="${esc(id)}">+ 링크</button>${S.assets?`<label class="btn sm" style="display:inline-flex;align-items:center;cursor:pointer">+ 파일<input type="file" class="uplP" data-id="${esc(id)}" multiple hidden></label>`:''}</div>${fs.length?`<ul class="list">${fs.map(fileLi).join('')}</ul>`:'<p class="mut">없음</p>'}</section></div>`;
 }
 function chipsHtml(){return S.qaAs.map(u=>`<span class="chip">@${esc(nameOf(u))}<button data-a="rmAs" data-id="${esc(u)}" aria-label="빼기">×</button></span>`).join('')}
 
@@ -666,10 +680,10 @@ ${e&&!e.priv?`<p class="mut sm-t">등록: ${esc(nameOf(e.by))}</p>`:''}
   if(await w(()=>(priv?pRef(id):S.db.doc('events/'+id)).set(doc))){if(e&&!!e.priv!==priv)await w(()=>(e.priv?pRef(e.id):S.db.doc('events/'+e.id)).delete());S.calSel=o.date;closeModal()}});
  if(e&&can)$('#edel').onclick=()=>ask('이 일정을 삭제할까요?',()=>w(()=>(e.priv?pRef(e.id):S.db.doc('events/'+e.id)).delete()));
 }
-function meetingModal(m){
+function meetingModal(m,preP=''){
  modal(`<form id="mf"><h2>${m?'회의록 수정':'새 회의록'}</h2>
 <div class="grid g2" style="gap:8px"><div><label class="f" for="mt">회의 제목</label><input id="mt" name="title" required value="${esc(m?.title||'')}"></div><div><label class="f" for="md">날짜</label><input id="md" type="date" name="date" value="${esc(m?.date||today())}"></div></div>
-<label class="f">공개 범위</label>${projSel(m?.projectId||'')}
+<label class="f">공개 범위</label>${projSel(m?.projectId||preP)}
 <label class="f">참석자</label>${picks('att',m?.attendees||[S.me],approved())}
 <label class="f" for="ma">안건</label><textarea class="rt" id="ma" name="agenda">${esc(m?.agenda||'')}</textarea>
 <label class="f" for="mc">논의 내용</label><textarea class="rt" id="mc" name="content">${esc(m?.content||'')}</textarea>
@@ -762,6 +776,8 @@ const A={
  editEvent:b=>{const e=allEv().find(x=>x.id===b.dataset.id&&!!x.priv===!!b.dataset.p);if(e)eventModal(e)},
  newChat:chatModal, openChat:b=>openChat(b.dataset.id), dm:b=>openDM(b.dataset.id),
  newMeeting:()=>meetingModal(null), viewMeeting:b=>{const m=S.meetings.find(x=>x.id===b.dataset.id);if(m)viewMeeting(m)},
+ newMeetingP:b=>meetingModal(null,b.dataset.id),
+ newLinkP:b=>{const keep=S.fProj;S.fProj=b.dataset.id;A.newLink();S.fProj=keep},
  newLink:()=>modal(`<form id="mf"><h2>링크 공유</h2><label class="f" for="ln">이름</label><input id="ln" name="name" required placeholder="예: 2분기 예산안 (구글 시트)"><label class="f" for="lu">주소</label><input id="lu" name="url" type="url" required placeholder="https://drive.google.com/..."><label class="f">공개 범위</label>${projSel(S.fProj&&S.fProj!=='__none'?S.fProj:'')}<div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">추가</button></div></form>`,async f=>{const o=fd(f);if(!o.url.startsWith('https://')){toast('https:// 로 시작하는 주소만 넣을 수 있어요');return}const id=nid('f');if(await w(()=>S.db.doc('files/'+id).set({kind:'link',name:o.name.trim(),url:o.url.trim(),projectId:o.projectId||'',by:S.me,at:Date.now()})))closeModal()}),
  delFile:b=>ask('이 자료를 목록에서 삭제할까요?',async()=>{const f=S.files.find(x=>x.id===b.dataset.id);if(await w(()=>S.db.doc('files/'+f.id).delete())&&f.assetId&&S.assets){try{await S.assets.delete(f.assetId)}catch{}}}),
  tab:b=>{S.tabs[b.dataset.k]=b.dataset.v;render()},
@@ -793,6 +809,7 @@ document.addEventListener('change',e=>{const b=e.target;
  else if(b.dataset.a==='fProj'){S.fProj=b.value;render()}
  else if(b.dataset.a==='moveF'){const k=b.dataset.k,m={...S.fd[MK[k]]};if(b.value)m[b.dataset.id]=b.value;else delete m[b.dataset.id];saveFd({...S.fd,[MK[k]]:m})}
  else if(b.id==='upl')upload([...b.files]);
+ else if(b.classList?.contains('uplP')){const keep=S.fProj;S.fProj=b.dataset.id;upload([...b.files]).finally(()=>{S.fProj=keep})}
 });
 document.addEventListener('input',e=>{if(e.target.id==='qa'){mIdx=0;mention()}});
 document.addEventListener('keydown',e=>{
@@ -813,7 +830,7 @@ async function upload(fs){
   await S.db.doc('files/'+id).set({kind:'file',name:f.name,assetId:r.id,url:r.url,size:r.sizeBytes||f.size,type:r.contentType||f.type,projectId:S.fProj&&S.fProj!=='__none'?S.fProj:'',by:S.me,at:Date.now()});toast(`${f.name} 올렸어요`)}
   catch(e){console.warn(e);toast(`${f.name}: 올리지 못했어요 (32MB 이하 이미지·PDF·문서만 가능)`)}}
 }
-window.addEventListener('hashchange',()=>{S.qaAs=[];if(route().r==='chat')markRead();render();scrollTo(0,0)});
+window.addEventListener('hashchange',()=>{S.qaAs=[];if($('#ov').classList.contains('on'))closeModal();if(route().r==='chat')markRead();render();scrollTo(0,0)});
 
 /* ---------- data ---------- */
 const rows=s=>s.docs.map(d=>({id:d.id,...d.data()}));
