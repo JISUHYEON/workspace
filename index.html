@@ -205,6 +205,7 @@ a.card{color:inherit;text-decoration:none;transition:transform .15s,border-color
 .nlist{list-style:none;margin:12px 0 0;padding:0;max-height:62vh;overflow:auto}.nlist li{border-bottom:1px solid var(--line)}
 .nitem{display:flex;gap:12px;align-items:center;width:100%;padding:12px 4px;border:0;background:none;text-align:left;cursor:pointer;color:inherit}.nitem:hover{background:var(--card)}
 .nic{font-size:20px;width:28px;text-align:center;flex:none}.ntx{display:block;line-height:1.45}.nitem.un .ntx{font-weight:700}.nitem:not(.un) .ntx{color:var(--mut)}
+.note{margin:0 0 20px}.note .ed{min-height:240px;font-size:16px;line-height:1.7}.note .rte{border:0;background:transparent}.note .tb{border-bottom:1px solid var(--line);padding:0 0 6px}
 .sws{display:flex;flex-wrap:wrap;gap:8px}.sws label{position:relative;cursor:pointer}.sws input{position:absolute;opacity:0;width:1px;height:1px}
 .sws span{display:grid;place-items:center;width:32px;height:32px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:11px;font-weight:700}
 .sws .auto span{width:auto;padding:0 10px;background:var(--card)}
@@ -267,8 +268,19 @@ const assets=storage?{
     const name=(blob.name||'file').replace(/[^\w.\-가-힣]/g,'_').slice(-80),path=`uploads/${u.uid}/${Date.now()}-${name}`,r=ST.ref(storage,path);
     await ST.uploadBytes(r,blob,{contentType:blob.type||'application/octet-stream'});return{id:path,url:await ST.getDownloadURL(r),sizeBytes:blob.size,contentType:blob.type}},
   delete:async id=>{await ST.deleteObject(ST.ref(storage,id))}}:null;
+const shrink=f=>new Promise(res=>{if(!/^image\/(jpeg|png|webp|heic|heif)/i.test(f.type||'')){res(f);return}const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{const M=1600,s=Math.min(1,M/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
+   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>{if(!b){res(f);return}b.name=(f.name||'photo').replace(/\.\w+$/,'')+'.jpg';res(b.size<f.size||f.size>700*1024?b:f)},'image/jpeg',.82)};
+  img.onerror=()=>{URL.revokeObjectURL(url);res(f)};img.src=url});
+const b64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(b)});
+const fsAssets={
+  upload:async f=>{const u=auth.currentUser;if(!u)throw new Error('signed out');const b=await shrink(f);if(b.size>700*1024){const e=new Error('too big');e.code='too-big';throw e}
+    const id=F.doc(F.collection(fs,'blobs')).id,type=b.type||f.type||'application/octet-stream',name=(b.name||f.name||'file').slice(0,120);
+    await F.setDoc(F.doc(fs,'blobs/'+id),{data:await b64(b),type,name,size:b.size,by:u.uid,at:Date.now()});return{id,url:'fsblob:'+id,sizeBytes:b.size,contentType:type}},
+  delete:async id=>{await F.deleteDoc(F.doc(fs,'blobs/'+id))}};
+const getBlob=async id=>{const s=await F.getDoc(F.doc(fs,'blobs/'+id));return s.exists()?s.data():null};
 const user=await new Promise(res=>{const off=A.onAuthStateChanged(auth,u=>{off();res(u)})});
-ready({db,assets,user:user?{uid:user.uid,email:user.email}:null,isOwner:user?isOwner(user.email):false,
+ready({db,assets:assets||fsAssets,getBlob,user:user?{uid:user.uid,email:user.email}:null,isOwner:user?isOwner(user.email):false,
   signIn:(e,p)=>A.signInWithEmailAndPassword(auth,e,p),
   signUp:async(e,p,name,role)=>{const c=await A.createUserWithEmailAndPassword(auth,e,p);const uid=c.user.uid;
     await F.setDoc(F.doc(fs,'members/'+uid),{name,role,email:e,at:Date.now()});
@@ -305,9 +317,16 @@ function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';cl
 async function w(fn,msg){try{await fn();return true}catch(e){console.warn(e);toast(e?.code==='quota_exceeded'?'저장 공간이 가득 찼어요':(msg||'저장하지 못했어요. 권한을 확인해 주세요'));return false}}
 const nameOf=uid=>S.members[uid]?.name||'알 수 없음';
 const colorOf=uid=>{let h=0;for(const c of String(uid))h=(h*31+c.charCodeAt(0))>>>0;return PAL[h%PAL.length]};
-const isMedia=u=>typeof u==='string'&&u.startsWith('https://firebasestorage.googleapis.com/');
+const BLOBRE=/^fsblob:([A-Za-z0-9]{6,40})$/;
+const isMedia=u=>typeof u==='string'&&(u.startsWith('https://firebasestorage.googleapis.com/')||BLOBRE.test(u));
+const mImg=(u,alt='')=>{const m=BLOBRE.exec(u||'');return m?`<img data-blob="${m[1]}" alt="${esc(alt)}">`:`<img src="${esc(u)}" alt="${esc(alt)}">`};
+const BL=new Map();
+function hydrate(el){const id=el.dataset.blob;if(!id||el.dataset.hy||!window.FB?.getBlob)return;el.dataset.hy='1';
+ let pr=BL.get(id);if(!pr){pr=FB.getBlob(id).then(b=>{if(!b)return null;const bin=atob(b.data||'');const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return{u:URL.createObjectURL(new Blob([a],{type:b.type||'application/octet-stream'})),name:b.name||'file'}}).catch(e=>{console.warn(e);return null});BL.set(id,pr)}
+ pr.then(r=>{if(!r)return;if(el.tagName==='IMG')el.src=r.u;else{el.href=r.u;el.setAttribute('download',el.dataset.name||r.name);el.target='_blank';el.rel='noopener'}})}
+new MutationObserver(()=>document.querySelectorAll('[data-blob]:not([data-hy])').forEach(hydrate)).observe(document.documentElement,{childList:true,subtree:true});
 const photoOf=uid=>{const u=S.members[uid]?.photo;return isMedia(u)?u:''};
-const av=(uid,cls='')=>{const ph=photoOf(uid);return `<span class="av ${cls}" style="background:${colorOf(uid)}">${ph?`<img src="${esc(ph)}" alt="">`:esc(nameOf(uid).slice(0,1))}</span>`};
+const av=(uid,cls='')=>{const ph=photoOf(uid);return `<span class="av ${cls}" style="background:${colorOf(uid)}">${ph?mImg(ph):esc(nameOf(uid).slice(0,1))}</span>`};
 const approved=()=>Object.keys(S.members).filter(u=>S.approvals[u]?.status==='approved').sort((a,b)=>nameOf(a).localeCompare(nameOf(b),'ko'));
 const allEv=()=>[...S.events.filter(e=>visProj(e.projectId)),...S.pevents.map(e=>({...e,priv:true}))];
 const pRef=id=>S.db.doc('data/users/'+S.me+'/state').collection('events').doc(id);
@@ -323,8 +342,8 @@ const OKT={B:1,STRONG:1,I:1,EM:1,U:1,S:1,STRIKE:1,H2:1,H3:1,P:1,DIV:1,BR:1,UL:1,
 function clean(h){if(!h)return'';if(!/[<>]/.test(h))return esc(h).replace(/\n/g,'<br>');
  const src=new DOMParser().parseFromString('<body>'+h,'text/html').body,out=document.createElement('div');
  const walk=(s,d)=>{for(const n of s.childNodes){if(n.nodeType===3){d.appendChild(document.createTextNode(n.nodeValue));continue}if(n.nodeType!==1)continue;const t=n.tagName;if(t==='SCRIPT'||t==='STYLE')continue;if(!OKT[t]){walk(n,d);continue}
-  const e=document.createElement(t);if(t==='A'){const hr=n.getAttribute('href')||'';if(/^#project-[A-Za-z0-9]{1,60}$/.test(hr)){e.setAttribute('href',hr);e.className='ptag';e.setAttribute('contenteditable','false');walk(n,e);d.appendChild(e);continue}const u=safeUrl(hr);if(u){e.setAttribute('href',u);e.setAttribute('target','_blank');e.setAttribute('rel','noopener')}if(n.classList.contains('att'))e.className='att'}
-  if(t==='IMG'){const u=n.getAttribute('src')||'';if(!isMedia(u))continue;e.setAttribute('src',u);e.setAttribute('alt',(n.getAttribute('alt')||'').slice(0,100))}
+  const e=document.createElement(t);if(t==='A'){const hr=n.getAttribute('href')||'';const dbl=n.getAttribute('data-blob')||(BLOBRE.exec(hr)||[])[1];if(dbl&&/^[A-Za-z0-9]{6,40}$/.test(dbl)){e.setAttribute('data-blob',dbl);e.setAttribute('href','#');e.className='att';const nm=n.getAttribute('data-name');if(nm)e.setAttribute('data-name',nm.slice(0,120));walk(n,e);d.appendChild(e);continue}if(/^#project-[A-Za-z0-9]{1,60}$/.test(hr)){e.setAttribute('href',hr);e.className='ptag';e.setAttribute('contenteditable','false');walk(n,e);d.appendChild(e);continue}const u=safeUrl(hr);if(u){e.setAttribute('href',u);e.setAttribute('target','_blank');e.setAttribute('rel','noopener')}if(n.classList.contains('att'))e.className='att'}
+  if(t==='IMG'){const db=n.getAttribute('data-blob');const u=db?'fsblob:'+db:(n.getAttribute('src')||'');if(!isMedia(u))continue;const m=BLOBRE.exec(u);if(m)e.setAttribute('data-blob',m[1]);else e.setAttribute('src',u);e.setAttribute('alt',(n.getAttribute('alt')||'').slice(0,100))}
   walk(n,e);d.appendChild(e)}};walk(src,out);return out.innerHTML}
 const textOf=h=>{if(!h)return'';if(!/[<>]/.test(h))return h;return new DOMParser().parseFromString('<body>'+h,'text/html').body.textContent.replace(/\s+/g,' ').trim()};
 const hasRich=h=>!!h&&(textOf(h).length>0||/<img/i.test(h));
@@ -354,8 +373,8 @@ function setupEditors(root){
   ed.addEventListener('blur',()=>setTimeout(()=>{tb.hidden=true},200));
   tb.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();tagPick(li.dataset.pid)}});ed.addEventListener('keyup',save);ed.addEventListener('mouseup',save);ed.addEventListener('blur',save);
   const up=async files=>{for(const f of files){toast(`${f.name} 올리는 중…`);try{const r=await S.assets.upload(f);const u=r.url;
-   ins((r.contentType||f.type||'').startsWith('image/')&&!/svg/.test(r.contentType||'')?`<img src="${u}" alt="${esc(f.name)}"><br>`:`<a class="att" href="${u}">${esc(f.name)}</a>&nbsp;`);toast(`${f.name} 첨부했어요`)}
-   catch(e){console.warn(e);toast(`${f.name}: 첨부하지 못했어요 (32MB 이하 이미지·PDF·문서만 가능)`)}}};
+   const bm=BLOBRE.exec(u);ins((r.contentType||f.type||'').startsWith('image/')&&!/svg/.test(r.contentType||'')?mImg(u,f.name)+'<br>':(bm?`<a class="att" href="#" data-blob="${bm[1]}" data-name="${esc(f.name)}">${esc(f.name)}</a>&nbsp;`:`<a class="att" href="${u}">${esc(f.name)}</a>&nbsp;`));toast(`${f.name} 첨부했어요`)}
+   catch(e){console.warn(e);toast(e?.code==='too-big'?`${f.name}: 700KB가 넘어서 첨부할 수 없어요. 큰 파일은 링크로 공유해 주세요`:`${f.name}: 첨부하지 못했어요`)}}};
   ed.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length&&S.assets){e.preventDefault();save();up(fs);return}
    const h=e.clipboardData?.getData('text/html');if(h){e.preventDefault();document.execCommand('insertHTML',false,clean(h));sync()}});
   ed.addEventListener('drop',e=>{const fs=[...(e.dataTransfer?.files||[])];if(fs.length&&S.assets){e.preventDefault();save();up(fs)}});
@@ -375,12 +394,32 @@ const unread=()=>S.chats.filter(c=>c.lastAt&&c.lastFrom!==S.me&&(S.reads[c.id]||
 
 /* ---------- rendering ---------- */
 let rq=0;function sched(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
+function mountNote(wasFocused,range){
+ const slot=$('#noteSlot');if(!slot){return}
+ const {id}=route(),p=projOf(id);if(!p)return;const can=canEditP(p);
+ if(S.notePid!==id||!S.noteEl||S.noteCan!==can){
+  const box=document.createElement('div');box.innerHTML=`<textarea class="rt" placeholder="자유롭게 적어 보세요 · #으로 프로젝트 태그"></textarea>`;
+  box.querySelector('textarea').value=p.note||'';setupEditors(box);S.noteSt='';
+  const ed=box.querySelector('.ed');S.noteEl=box;S.notePid=id;S.noteCan=can;S.noteDirty=false;S.noteSaved=p.note||'';
+  if(!can){ed.setAttribute('contenteditable','false');box.querySelector('.tb').remove();if(!hasRich(p.note))ed.innerHTML='<span class="mut">아직 내용이 없어요.</span>'}
+  else{let t=0;ed.addEventListener('input',()=>{S.noteDirty=true;S.noteSt='저장 중…';const st=$('#noteSt');if(st)st.textContent=S.noteSt;clearTimeout(t);t=setTimeout(saveNote,1000)});ed.addEventListener('blur',()=>{if(S.noteDirty){clearTimeout(t);saveNote()}})}
+ }else if(!S.noteDirty&&!S.noteEl.contains(document.activeElement)&&(p.note||'')!==S.noteSaved){
+  S.noteSaved=p.note||'';const ed=S.noteEl.querySelector('.ed');ed.innerHTML=clean(p.note||'');const ta=S.noteEl.querySelector('textarea');if(ta)ta.value=p.note||'';
+ }
+ slot.replaceWith(S.noteEl);
+ if(wasFocused){const ed=S.noteEl.querySelector('.ed');ed.focus();if(range){try{const s=getSelection();s.removeAllRanges();s.addRange(range)}catch{}}}
+}
+async function saveNote(){const id=S.notePid,box=S.noteEl;if(!id||!box)return;const v=box.querySelector('textarea').value;S.noteDirty=false;
+ const ok=await w(()=>S.db.doc('projects/'+id).update({note:v,noteBy:S.me,noteAt:Date.now()}),'내용을 저장하지 못했어요');
+ if(ok)S.noteSaved=v;S.noteSt=ok?`저장됨 · ${fmtT(Date.now())}`:'저장 실패 · 다시 써 보세요';const st=$('#noteSt');if(st)st.textContent=S.noteSt}
 function render(){
  const keep={},f=document.activeElement;
  $$('[data-keep]').forEach(e=>keep[e.id]=e.value);
  const fid=f?.id,fs=f?.selectionStart,fe=f?.selectionEnd;
  const ms=$('#msgs'),atBottom=!ms||ms.scrollHeight-ms.scrollTop-ms.clientHeight<80;
+ const nf=S.noteEl&&S.noteEl.contains(document.activeElement),ns=getSelection(),nr=nf&&ns.rangeCount?ns.getRangeAt(0):null;
  $('#main').innerHTML=view();
+ mountNote(nf,nr);
  for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
  if(fid){const e=document.getElementById(fid);if(e){e.focus();try{if(fs!=null)e.setSelectionRange(fs,fe)}catch{}}}
  const m2=$('#msgs');if(m2&&atBottom)m2.scrollTop=m2.scrollHeight;
@@ -409,7 +448,7 @@ ${S.assets?'':'<p class="mut sm-t">프로필 사진 기능은 아직 꺼져 있�
 <div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">저장</button></div></form>`,async f=>{
   if(busy){toast('사진을 올리는 중이에요. 잠시만요');return}const o=fd(f);if(!o.name.trim())return;
   if(await w(()=>S.db.doc('members/'+S.me).update({name:o.name.trim(),role:(o.role||'').trim(),photo})))closeModal()});
- const prev=()=>{$('#pfPrev').innerHTML=`<span class="av xl" style="background:${colorOf(S.me)}">${photo?`<img src="${esc(photo)}" alt="">`:esc(($('#pfN')?.value||nameOf(S.me)).slice(0,1))}</span>`;const d=$('#pfDel');if(d)d.hidden=!photo};prev();
+ const prev=()=>{$('#pfPrev').innerHTML=`<span class="av xl" style="background:${colorOf(S.me)}">${photo?mImg(photo):esc(($('#pfN')?.value||nameOf(S.me)).slice(0,1))}</span>`;const d=$('#pfDel');if(d)d.hidden=!photo};prev();
  $('#pfN').addEventListener('input',()=>{if(!photo)prev()});
  $('#pfDel').onclick=()=>{photo='';prev()};
  $('#pfFile')?.addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;busy=true;toast('사진 올리는 중…');
@@ -570,11 +609,11 @@ function projectView(id){
 <div class="row">${moveSel('proj',id)}${can?`<button class="btn" data-a="editProject" data-id="${esc(id)}">설정·권한</button>`:'<span class="chip">보기 전용</span>'}${p.ownerId===S.me?`<button class="btn dan" data-a="delProject" data-id="${esc(id)}">삭제</button>`:''}</div></div>
 <div class="row sm-t mut" style="margin-bottom:4px"><span>편집 ${(p.editors||[]).map(nameOf).map(esc).join(', ')}</span>${(p.viewers||[]).length?`<span>· 보기 ${(p.viewers||[]).map(nameOf).map(esc).join(', ')}</span>`:''}</div>
 <div class="track" style="--c:${esc(col(p.color))};margin:16px 8px 8px"><i style="width:${pc}%;background:${esc(col(p.color))}"></i></div><p class="sm-t" style="margin:0 0 20px;text-align:right"><b>${pc}%</b> <span class="mut">완료 (${d}/${ts.length})</span></p>
+<section class="card note"><div class="row" style="margin-bottom:8px"><h2 class="sp">내용</h2><span class="mut sm-t" id="noteSt">${can?(S.notePid===id&&S.noteSt||'쓰면 자동으로 저장돼요'):'보기 전용'}</span></div><div id="noteSlot"></div></section>
 ${can?`<div class="qa" style="margin-bottom:8px"><input id="qa" data-keep autocomplete="off" placeholder="할 일 입력 후 @이름 으로 담당자 지정"><input id="qaDue" data-keep type="date" aria-label="마감일"><button class="btn pri" data-a="addTask">추가</button><ul class="mention" id="mention" hidden></ul></div>
 <div class="row" id="qaChips" style="margin-bottom:16px">${chipsHtml()}</div>`:''}
 <div class="board">${STATUS.map(s=>{const l=ts.filter(t=>t.status===s[0]).sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1);return `<div class="col"><h3><span class="dot" style="background:${stColor(s[0])}"></span>${s[1]}<span class="mut">${l.length}</span></h3>${l.map(t=>`<div class="task"><button class="t" data-a="openTask" data-id="${esc(t.id)}">${esc(t.title)}</button><div class="m">${(t.assignees||[]).map(u=>`<span class="chip">@${esc(nameOf(u))}</span>`).join('')}${t.due?`<span class="${t.due<today()&&t.status!=='done'?'':'mut'}" style="${t.due<today()&&t.status!=='done'?'color:var(--red);font-weight:700':''}">${fmtD(t.due)}</span>`:''}<span class="sp"></span>${statusSel(t)}</div></div>`).join('')||`<p class="mut sm-t" style="margin:4px">비어 있음</p>`}</div>`}).join('')}</div>
-<div class="grid g2" style="margin-top:24px"><section class="card"><div class="row" style="margin-bottom:6px"><h2 class="sp">내용</h2><button type="button" class="btn sm" data-a="newMeetingP" data-id="${esc(id)}">+ 내용</button></div>${mt.length?`<ul class="list">${mt.map(m=>`<li><button data-a="viewMeeting" data-id="${esc(m.id)}" class="sp" style="border:0;background:none;text-align:left;cursor:pointer;font-weight:600;padding:0">${esc(m.title)}</button><span class="mut sm-t">${fmtD(m.date)}</span></li>`).join('')}</ul>`:'<p class="mut">없음</p>'}</section>
-<section class="card"><div class="row" style="margin-bottom:6px"><h2 class="sp">자료</h2><button type="button" class="btn sm" data-a="newLinkP" data-id="${esc(id)}">+ 링크</button>${S.assets?`<label class="btn sm" style="display:inline-flex;align-items:center;cursor:pointer">+ 파일<input type="file" class="uplP" data-id="${esc(id)}" multiple hidden></label>`:''}</div>${fs.length?`<ul class="list">${fs.map(fileLi).join('')}</ul>`:'<p class="mut">없음</p>'}</section></div>`;
+<div style="margin-top:24px"><section class="card"><div class="row" style="margin-bottom:6px"><h2 class="sp">자료</h2><button type="button" class="btn sm" data-a="newLinkP" data-id="${esc(id)}">+ 링크</button>${S.assets?`<label class="btn sm" style="display:inline-flex;align-items:center;cursor:pointer">+ 파일<input type="file" class="uplP" data-id="${esc(id)}" multiple hidden></label>`:''}</div>${fs.length?`<ul class="list">${fs.map(fileLi).join('')}</ul>`:'<p class="mut">없음</p>'}</section></div>`;
 }
 function chipsHtml(){return S.qaAs.map(u=>`<span class="chip">@${esc(nameOf(u))}<button data-a="rmAs" data-id="${esc(u)}" aria-label="빼기">×</button></span>`).join('')}
 
@@ -616,11 +655,11 @@ ${l.length?`<div class="grid g2">${l.map(m=>{const p=projOf(m.projectId);return 
 
 /* ---------- files ---------- */
 function fileLi(f){const u=safeUrl(f.url),p=projOf(f.projectId);const ext=f.kind==='link'?'링크':(f.name.split('.').pop()||'').slice(0,4).toUpperCase();
- return `<li><span class="av" style="background:${esc(col(p?.color)||'#5b6270')};border-radius:8px;font-size:11px">${esc(ext)}</span><span class="sp">${u?`<a href="${esc(u)}" target="_blank" rel="noopener" style="font-weight:600;color:inherit">${esc(f.name)}</a>`:esc(f.name)}<br><span class="mut sm-t">${esc(nameOf(f.by))} · ${fmtT(f.at)}${f.size?' · '+(f.size>1048576?(f.size/1048576).toFixed(1)+'MB':Math.ceil(f.size/1024)+'KB'):''}${p?' · '+esc(p.title):''}</span></span>${f.by===S.me||S.admin?`<button class="btn sm dan" data-a="delFile" data-id="${esc(f.id)}">삭제</button>`:''}</li>`}
+ return `<li><span class="av" style="background:${esc(col(p?.color)||'#5b6270')};border-radius:8px;font-size:11px">${esc(ext)}</span><span class="sp">${BLOBRE.test(f.url||'')?`<a href="#" data-blob="${esc(BLOBRE.exec(f.url)[1])}" data-name="${esc(f.name)}" style="font-weight:600;color:inherit">${esc(f.name)}</a>`:u?`<a href="${esc(u)}" target="_blank" rel="noopener" style="font-weight:600;color:inherit">${esc(f.name)}</a>`:esc(f.name)}<br><span class="mut sm-t">${esc(nameOf(f.by))} · ${fmtT(f.at)}${f.size?' · '+(f.size>1048576?(f.size/1048576).toFixed(1)+'MB':Math.ceil(f.size/1024)+'KB'):''}${p?' · '+esc(p.title):''}</span></span>${f.by===S.me||S.admin?`<button class="btn sm dan" data-a="delFile" data-id="${esc(f.id)}">삭제</button>`:''}</li>`}
 function filesView(){
  const l=S.files.filter(f=>visProj(f.projectId)&&byF(f)).sort((a,b)=>(b.at||0)-(a.at||0));
  return `<div class="head"><div><h1>자료실</h1><p class="mut" style="margin:6px 0 0">파일을 올리거나 구글 드라이브 같은 링크를 공유하세요.</p></div><div class="row">${projFilter()}<button class="btn" data-a="newLink">+ 링크</button>${S.assets?`<label class="btn pri" style="display:inline-flex;align-items:center">+ 파일 올리기<input type="file" id="upl" multiple hidden></label>`:''}</div></div>
-${S.assets?'':'<p class="mut sm-t">파일 올리기는 아직 꺼져 있어요. 구글 드라이브 같은 링크로 공유해 주세요.</p>'}
+<p class="mut sm-t">사진은 자동으로 줄여서 올라가요. 다른 파일은 700KB까지 올릴 수 있고, 큰 파일은 구글 드라이브 같은 링크로 공유해 주세요.</p>
 ${l.length?`<section class="card"><ul class="list">${l.map(fileLi).join('')}</ul></section>`:'<div class="empty">올린 자료가 없어요.</div>'}`;
 }
 
@@ -666,7 +705,7 @@ function projectModal(p){
   const o=fd(f),owner=p?.ownerId||S.me,ed=[owner],vw=[];
   $$('.accs').forEach(s=>{if(s.value==='edit')ed.push(s.dataset.uid);else if(s.value==='view')vw.push(s.dataset.uid)});
   const id=p?.id||nid('p');const doc={title:o.title.trim(),desc:o.desc.trim(),color:o.color||PAL[0],ownerId:owner,editors:ed,viewers:vw,members:[...ed,...vw],createdAt:p?.createdAt||Date.now(),updatedAt:Date.now()};
-  if(await w(()=>S.db.doc('projects/'+id).set(doc))){const prev=new Set(p?.members||[]);notify(doc.members.filter(u=>!prev.has(u)),'project',`${nameOf(S.me)}님이 '${doc.title}' 프로젝트에 초대했어요`,'project-'+id);closeModal();location.hash='project-'+id}});
+  if(await w(()=>p?S.db.doc('projects/'+id).update(doc):S.db.doc('projects/'+id).set(doc))){const prev=new Set(p?.members||[]);notify(doc.members.filter(u=>!prev.has(u)),'project',`${nameOf(S.me)}님이 '${doc.title}' 프로젝트에 초대했어요`,'project-'+id);closeModal();location.hash='project-'+id}});
 }
 function taskModal(t){
  const p=projOf(t.projectId),can=canEditP(p),mine=(t.assignees||[]).includes(S.me);
@@ -848,7 +887,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
 async function upload(fs){
  for(const f of fs){toast(`${f.name} 올리는 중…`);try{const r=await S.assets.upload(f);const id=nid('f');
   await S.db.doc('files/'+id).set({kind:'file',name:f.name,assetId:r.id,url:r.url,size:r.sizeBytes||f.size,type:r.contentType||f.type,projectId:S.fProj&&S.fProj!=='__none'?S.fProj:'',by:S.me,at:Date.now()});const pj=S.fProj&&S.fProj!=='__none'?S.fProj:'';notify(projMembers(pj),'file',`${nameOf(S.me)}님이 자료를 올렸어요: ${f.name}`,pj?'project-'+pj:'files');toast(`${f.name} 올렸어요`)}
-  catch(e){console.warn(e);toast(`${f.name}: 올리지 못했어요 (32MB 이하 이미지·PDF·문서만 가능)`)}}
+  catch(e){console.warn(e);toast(e?.code==='too-big'?`${f.name}: 700KB가 넘어서 올릴 수 없어요. 큰 파일은 링크로 공유해 주세요`:`${f.name}: 올리지 못했어요`)}}
 }
 window.addEventListener('hashchange',()=>{S.qaAs=[];if($('#ov').classList.contains('on'))closeModal();if(route().r==='chat')markRead();render();scrollTo(0,0)});
 
