@@ -1,6 +1,6 @@
 {
- "name": "1TFTY",
- "short_name": "1TFTY",
+ "name": "1TFTY Workspace",
+ "short_name": "Workspace",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
