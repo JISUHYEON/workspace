@@ -206,6 +206,7 @@ a.card{color:inherit;text-decoration:none;transition:transform .15s,border-color
 .nitem{display:flex;gap:12px;align-items:center;width:100%;padding:12px 4px;border:0;background:none;text-align:left;cursor:pointer;color:inherit}.nitem:hover{background:var(--card)}
 .nic{font-size:20px;width:28px;text-align:center;flex:none}.ntx{display:block;line-height:1.45}.nitem.un .ntx{font-weight:700}.nitem:not(.un) .ntx{color:var(--mut)}
 .note{margin:0 0 20px}.note .ed{min-height:240px;font-size:16px;line-height:1.7}.note .rte{border:0;background:transparent}.note .tb{border-bottom:1px solid var(--line);padding:0 0 6px}
+[hidden]{display:none!important}
 .sws{display:flex;flex-wrap:wrap;gap:8px}.sws label{position:relative;cursor:pointer}.sws input{position:absolute;opacity:0;width:1px;height:1px}
 .sws span{display:grid;place-items:center;width:32px;height:32px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:11px;font-weight:700}
 .sws .auto span{width:auto;padding:0 10px;background:var(--card)}
@@ -308,7 +309,7 @@ const STATUS=[['todo','할 일','#8a93a3'],['doing','진행 중','#0a5cff'],['re
 const stLabel=k=>(STATUS.find(s=>s[0]===k)||STATUS[0])[1], stColor=k=>SK[S.skin].s[Math.max(0,STATUS.findIndex(s=>s[0]===k))];
 const fmtT=ts=>{if(!ts)return'';const d=new Date(ts);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const fmtD=s=>{if(!s)return'';const [y,m,d]=s.split('-');return `${+m}월 ${+d}일`};
-const S={db:null,user:null,me:null,admin:false,assets:null,loaded:{},members:{},approvals:{},projects:[],tasks:[],events:[],meetings:[],files:[],chats:[],rep:{mine:[],shared:[]},sug:{mine:[],shared:[]},reads:{},msgs:[],msgUnsub:null,chatId:null,started:false,qaAs:[],cal:null,calSel:today(),tabs:{},showDone:false,fProj:'',calShow:{ev:true,task:true},pevents:[],fd:{proj:[],chat:[],pm:{},cm:{}},notifs:[],fTab:{proj:'',chat:''},skin:'mono'};
+const S={db:null,user:null,me:null,admin:false,assets:null,loaded:{},members:{},approvals:{},projects:[],tasks:[],events:[],meetings:[],files:[],chats:[],rep:{mine:[],shared:[]},sug:{mine:[],shared:[]},reads:{},msgs:[],msgUnsub:null,chatId:null,started:false,qaAs:[],cal:null,calSel:today(),tabs:{},showDone:false,fProj:'',calShow:{ev:true,task:true},pevents:[],mevents:[],fd:{proj:[],chat:[],pm:{},cm:{}},notifs:[],fTab:{proj:'',chat:''},skin:'mono'};
 try{const k=localStorage.getItem('skin');if(k==='mono'||k==='light')S.skin=k}catch{}
 document.documentElement.dataset.skin=S.skin;
 try{const c=JSON.parse(localStorage.getItem('calShow')||'null');if(c&&typeof c==='object')S.calShow={ev:c.ev!==false,task:c.task!==false}}catch{}
@@ -328,10 +329,16 @@ new MutationObserver(()=>document.querySelectorAll('[data-blob]:not([data-hy])')
 const photoOf=uid=>{const u=S.members[uid]?.photo;return isMedia(u)?u:''};
 const av=(uid,cls='')=>{const ph=photoOf(uid);return `<span class="av ${cls}" style="background:${colorOf(uid)}">${ph?mImg(ph):esc(nameOf(uid).slice(0,1))}</span>`};
 const approved=()=>Object.keys(S.members).filter(u=>S.approvals[u]?.status==='approved').sort((a,b)=>nameOf(a).localeCompare(nameOf(b),'ko'));
-const allEv=()=>[...S.events.filter(e=>visProj(e.projectId)),...S.pevents.map(e=>({...e,priv:true}))];
+const allEv=()=>[...S.events.filter(e=>visProj(e.projectId)),...S.pevents.map(e=>({...e,priv:true})),...S.mevents.map(e=>({...e,mem:true}))];
+const evKind=e=>e.priv?'p':e.mem?'m':'s';
+const evEnd=e=>(e.endDate&&e.endDate>=e.date)?e.endDate:e.date;
+const evOn=(e,s)=>e.date<=s&&s<=evEnd(e);
+const evTime=e=>e.allDay||!e.start?'':e.start+(e.end?'~'+e.end:'');
+const evRange=e=>evEnd(e)!==e.date?`${fmtD(e.date)} ~ ${fmtD(evEnd(e))}`:fmtD(e.date);
+const evRef=(k,id)=>k==='p'?pRef(id):k==='m'?S.db.doc('mevents/'+id):S.db.doc('events/'+id);
 const pRef=id=>S.db.doc('data/users/'+S.me+'/state').collection('events').doc(id);
-const evColor=e=>e.color?col(e.color):e.priv?'#c4c4c4':(col(projOf(e.projectId)?.color)||'#b3b7f2');
-const evScope=e=>e.priv?'나만 보기':(projOf(e.projectId)?.title||'전체 공유');
+const evColor=e=>e.color?col(e.color):e.priv?'#c4c4c4':e.mem?'#9edbd8':(col(projOf(e.projectId)?.color)||'#b3b7f2');
+const evScope=e=>e.priv?'나만 보기':e.mem?((e.members||[]).filter(u=>u!==S.me).map(nameOf).slice(0,3).join(', ')+((e.members||[]).length>4?' 외':'')+'와 공유'):(projOf(e.projectId)?.title||'전체 공유');
 const projOf=id=>S.projects.find(p=>p.id===id);
 const visProj=id=>!id||!!projOf(id);
 const canEditP=p=>!!p&&(p.ownerId===S.me||(p.editors||[]).includes(S.me));
@@ -460,7 +467,7 @@ function squareImg(file,size){return new Promise((res,rej)=>{const url=URL.creat
   x.drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)/2,s,s,0,0,size,size);URL.revokeObjectURL(url);c.toBlob(b=>b?res(b):rej(new Error('toBlob')),'image/jpeg',.88)}catch(e){rej(e)}};
  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('img'))};img.src=url})}
 const BELL='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>';
-const NICON={project:'📁',task:'✅',file:'📎',meeting:'📝',rep:'📋',sug:'💌',chat:'💬'};
+const NICON={event:'📅',project:'📁',task:'✅',file:'📎',meeting:'📝',rep:'📋',sug:'💌',chat:'💬'};
 const unreadN=()=>S.notifs.filter(n=>!n.read).length;
 const bellN=()=>unreadN()+unread();
 function notifSheet(){
@@ -538,7 +545,7 @@ ${order[0]}<details class="more-pf"><summary>다른 기기에서 하는 방법</
 function home(){
  const mine=myTasks().filter(t=>t.status!=='done').sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1);
  const wk=ymd(new Date(Date.now()+7*864e5)),soon=mine.filter(t=>t.due&&t.due<=wk).length;
- const evs=allEv().filter(e=>e.date>=today()).sort((a,b)=>(a.date+(a.start||''))<(b.date+(b.start||''))?-1:1).slice(0,6);
+ const evs=allEv().filter(e=>evEnd(e)>=today()).sort((a,b)=>(a.date+(a.start||''))<(b.date+(b.start||''))?-1:1).slice(0,6);
  return `${a2hsBanner()}<div class="head"><div><p class="mut" style="margin:0 0 4px;font-weight:600">${fmtD(today())} ${'일월화수목금토'[new Date().getDay()]}요일</p><h1>${esc(nameOf(S.me))}님, 안녕하세요</h1></div></div>
 <div class="grid g4" style="margin-bottom:20px">
 <a class="card stat" href="#tasks"><span class="ic">${ico('tasks')}</span><b>${mine.length}</b><span>남은 내 할 일</span></a>
@@ -549,7 +556,7 @@ function home(){
 <section class="card"><div class="row" style="margin-bottom:6px"><h2>내 할 일</h2><span class="sp"></span><a href="#tasks" class="mut sm-t">전체 보기</a></div>
 ${mine.length?`<ul class="list">${mine.slice(0,6).map(taskLine).join('')}</ul>`:`<p class="mut">할당된 할 일이 없어요.</p>`}</section>
 <section class="card"><div class="row" style="margin-bottom:6px"><h2>다가오는 일정</h2><span class="sp"></span><a href="#calendar" class="mut sm-t">캘린더</a></div>
-${evs.length?`<ul class="list">${evs.map(e=>`<li><span class="dot" style="background:${evColor(e)}"></span><span class="sp">${e.priv?'<span class="chip">나만</span> ':''}${esc(e.title)}</span><span class="mut sm-t nowrap">${fmtD(e.date)} ${esc(e.start||'')}</span></li>`).join('')}</ul>`:`<p class="mut">예정된 일정이 없어요.</p>`}</section></div>
+${evs.length?`<ul class="list">${evs.map(e=>`<li><span class="dot" style="background:${evColor(e)}"></span><span class="sp">${e.priv?'<span class="chip">나만</span> ':''}${esc(e.title)}</span><span class="mut sm-t nowrap">${evRange(e)} ${esc(evTime(e))}</span></li>`).join('')}</ul>`:`<p class="mut">예정된 일정이 없어요.</p>`}</section></div>
 <h2 style="margin:28px 0 12px">프로젝트 진행률</h2>${projCards(S.projects.slice(0,4))}`;
 }
 function taskLine(t){const p=projOf(t.projectId);const late=t.due&&t.due<today()&&t.status!=='done';
@@ -623,13 +630,13 @@ function calView(){
  const first=new Date(y,m-1,1),start=new Date(y,m-1,1-first.getDay());const cells=[];
  for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);cells.push(d)}
  const evs=S.calShow.ev?allEv():[],dues=S.calShow.task?vTasks().filter(t=>t.due&&t.status!=='done'):[];
- const day=s=>[...evs.filter(e=>e.date===s).sort((a,b)=>(a.start||'')<(b.start||'')?-1:1).map(e=>({k:'e',e,c:evColor(e),t:(e.priv?'(나만) ':'')+(e.start?e.start+' ':'')+e.title})),...dues.filter(t=>t.due===s).map(t=>({k:'t',e:t,c:col(projOf(t.projectId)?.color),t:'마감 · '+t.title}))];
+ const day=s=>[...evs.filter(e=>evOn(e,s)).sort((a,b)=>((evEnd(b)!==b.date)-(evEnd(a)!==a.date))||((a.allDay||!a.start?'':a.start)<(b.allDay||!b.start?'':b.start)?-1:1)).map(e=>({k:'e',e,c:evColor(e),t:(e.priv?'(나만) ':'')+(evTime(e)&&e.date===s?evTime(e).split('~')[0]+' ':'')+e.title,r:evEnd(e)!==e.date?evRange(e):''})),...dues.filter(t=>t.due===s).map(t=>({k:'t',e:t,c:col(projOf(t.projectId)?.color),t:'마감 · '+t.title}))];
  const sel=day(S.calSel);
  return `<div class="head"><h1>${y}년 ${m}월</h1><div class="row"><button class="btn sm" data-a="calMove" data-d="-1" aria-label="이전 달">‹</button><button class="btn sm" data-a="calToday">오늘</button><button class="btn sm" data-a="calMove" data-d="1" aria-label="다음 달">›</button><button class="btn pri" data-a="newEvent">+ 일정</button></div></div>
 <div class="tabs" role="group" aria-label="캘린더에 보일 항목"><button type="button" class="${S.calShow.ev?'on':''}" data-a="calShow" data-k="ev" aria-pressed="${S.calShow.ev}">${S.calShow.ev?'✓ ':''}일정</button><button type="button" class="${S.calShow.task?'on':''}" data-a="calShow" data-k="task" aria-pressed="${S.calShow.task}">${S.calShow.task?'✓ ':''}할 일 마감</button></div>
 <div class="cal">${'일월화수목금토'.split('').map(d=>`<div class="wd">${d}</div>`).join('')}${cells.map(d=>{const s=ymd(d),it=day(s);return `<div data-a="calDay" data-d="${s}" class="${d.getMonth()!==m-1?'o':''} ${s===today()?'td':''} ${s===S.calSel?'sel':''}"><span class="n">${d.getDate()}</span>${it.slice(0,3).map(x=>`<span class="ev" style="--c:${esc(x.c)}">${esc(x.t)}</span>`).join('')}${it.length>3?`<span class="mut">+${it.length-3}</span>`:''}</div>`}).join('')}</div>
 <section class="card" style="margin-top:16px"><div class="row"><h2 class="sp">${fmtD(S.calSel)}</h2><button class="btn sm" data-a="newEvent" data-d="${S.calSel}">이 날 일정 추가</button></div>
-${sel.length?`<ul class="list">${sel.map(x=>`<li><span class="dot" style="background:${esc(x.c)}"></span><button class="sp" data-a="${x.k==='e'?'editEvent':'openTask'}" data-id="${esc(x.e.id)}" data-p="${x.e.priv?1:''}" style="border:0;background:none;text-align:left;cursor:pointer;padding:0;font-weight:600">${esc(x.t)}</button><span class="mut sm-t">${x.k==='e'?esc(evScope(x.e)):esc(projOf(x.e.projectId)?.title||'')}</span></li>`).join('')}</ul>`:'<p class="mut">일정이 없어요.</p>'}</section>`;
+${sel.length?`<ul class="list">${sel.map(x=>`<li><span class="dot" style="background:${esc(x.c)}"></span><button class="sp" data-a="${x.k==='e'?'editEvent':'openTask'}" data-id="${esc(x.e.id)}" data-p="${x.k==='e'?evKind(x.e):''}" style="border:0;background:none;text-align:left;cursor:pointer;padding:0;font-weight:600">${esc(x.t)}</button><span class="mut sm-t">${x.k==='e'?esc((x.r?x.r+' · ':'')+(evTime(x.e)?evTime(x.e)+' · ':'')+evScope(x.e)):esc(projOf(x.e.projectId)?.title||'')}</span></li>`).join('')}</ul>`:'<p class="mut">일정이 없어요.</p>'}</section>`;
 }
 
 /* ---------- chat ---------- */
@@ -722,18 +729,35 @@ function taskModal(t){
  $('#tdel').onclick=()=>ask('이 할 일을 삭제할까요?',()=>w(()=>S.db.doc('tasks/'+t.id).delete()));
 }
 function eventModal(e,date){
- const can=!e||e.priv||e.by===S.me||S.admin;
+ const k=e?evKind(e):'s',can=!e||k==='p'||e.by===S.me||(S.admin&&k==='s'),timeOn=!!(e&&!e.allDay&&e.start);
+ const scope=k==='p'?'__private':k==='m'?'__members':(e?.projectId||'');
+ const d0=e?.date||date||today();
  modal(`<form id="mf"><h2>${e?'일정':'새 일정'}</h2><fieldset ${can?'':'disabled'} style="border:0;padding:0;margin:0">
 <label class="f" for="et">제목</label><input id="et" name="title" required value="${esc(e?.title||'')}">
-<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px"><div><label class="f" for="ed">날짜</label><input id="ed" type="date" name="date" required value="${esc(e?.date||date||today())}"></div><div><label class="f" for="es">시작</label><input id="es" type="time" name="start" value="${esc(e?.start||'')}"></div><div><label class="f" for="ee">종료</label><input id="ee" type="time" name="end" value="${esc(e?.end||'')}"></div></div>
-<label class="f" for="esc">공개 범위</label><select id="esc" name="projectId"><option value="__private" ${e?.priv?'selected':''}>나만 보기 (다른 사람에게 안 보여요)</option><option value="" ${!e||(!e.priv&&!e.projectId)?'selected':''}>공유 일정 · 모든 멤버</option>${S.projects.map(p=>`<option value="${esc(p.id)}" ${!e?.priv&&e?.projectId===p.id?'selected':''}>공유 일정 · ${esc(p.title)} 멤버만</option>`).join('')}</select>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"><div><label class="f" for="ed">시작 날짜</label><input id="ed" type="date" name="date" required value="${esc(d0)}"></div><div><label class="f" for="ed2">종료 날짜</label><input id="ed2" type="date" name="endDate" required value="${esc(e?evEnd(e):d0)}"></div></div>
+<label class="row" style="margin:16px 0 0;cursor:pointer;gap:10px"><input type="checkbox" id="etime" name="timeOn" ${timeOn?'checked':''} style="width:20px;min-height:20px"><b class="sm-t">시간 설정하기</b><span class="mut sm-t">(끄면 하루 종일 일정이에요)</span></label>
+<div id="trow" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px" ${timeOn?'':'hidden'}><div><label class="f" for="es">시작 시간</label><input id="es" type="time" name="start" value="${esc(e?.start||'')}"></div><div><label class="f" for="ee">종료 시간</label><input id="ee" type="time" name="end" value="${esc(e?.end||'')}"></div></div>
+<label class="f" for="esc">공개 범위</label><select id="esc" name="projectId"><option value="__private" ${scope==='__private'?'selected':''}>나만 보기 (다른 사람에게 안 보여요)</option><option value="" ${scope===''?'selected':''}>공유 일정 · 모든 멤버</option><option value="__members" ${scope==='__members'?'selected':''}>공유 일정 · 멤버 직접 고르기</option>${S.projects.map(p=>`<option value="${esc(p.id)}" ${scope===p.id?'selected':''}>공유 일정 · ${esc(p.title)} 멤버만</option>`).join('')}</select>
+<div id="mrow" ${scope==='__members'?'':'hidden'}><label class="f">함께 볼 멤버</label>${picks('emem',(e?.members||[]).filter(u=>u!==S.me))}</div>
 <label class="f">색</label>${swatches('color',e?.color?col(e.color):'','<label title="프로젝트 색 따르기" class="auto"><input type="radio" name="color" value="" '+(e?.color?'':'checked')+' aria-label="자동"><span>자동</span></label>')}
 </fieldset><label class="f" for="en">메모</label>${can?`<textarea class="rt" id="en" name="note">${esc(e?.note||'')}</textarea>`:(hasRich(e?.note)?rich(e.note):'<p class="mut">없음</p>')}
-${e&&!e.priv?`<p class="mut sm-t">등록: ${esc(nameOf(e.by))}</p>`:''}
+${e&&k!=='p'?`<p class="mut sm-t">등록: ${esc(nameOf(e.by))}</p>`:''}
 <div class="act">${e&&can?`<button class="btn dan" type="button" id="edel" style="margin-right:auto">삭제</button>`:''}<button class="btn" type="button" data-a="close">닫기</button>${can?'<button class="btn pri">저장</button>':''}</div></form>`,async f=>{
-  const o=fd(f),id=e?.id||nid('e'),priv=o.projectId==='__private';const doc={title:o.title.trim(),date:o.date,start:o.start||'',end:o.end||'',projectId:priv?'':(o.projectId||''),color:o.color||'',note:o.note||'',by:e?.by||S.me,at:e?.at||Date.now()};
-  if(await w(()=>(priv?pRef(id):S.db.doc('events/'+id)).set(doc))){if(e&&!!e.priv!==priv)await w(()=>(e.priv?pRef(e.id):S.db.doc('events/'+e.id)).delete());S.calSel=o.date;closeModal()}});
- if(e&&can)$('#edel').onclick=()=>ask('이 일정을 삭제할까요?',()=>w(()=>(e.priv?pRef(e.id):S.db.doc('events/'+e.id)).delete()));
+  const o=fd(f),id=e?.id||nid('e'),nk=o.projectId==='__private'?'p':o.projectId==='__members'?'m':'s',on=!!o.timeOn;
+  const end=o.endDate&&o.endDate>=o.date?o.endDate:o.date,sel=arr(o.emem);
+  if(nk==='m'&&!sel.length){toast('함께 볼 멤버를 한 명 이상 골라 주세요');return}
+  const doc={title:o.title.trim(),date:o.date,endDate:end,allDay:!on,start:on?(o.start||''):'',end:on?(o.end||''):'',projectId:nk==='s'?(o.projectId||''):'',color:o.color||'',note:o.note||'',by:e?.by||S.me,at:e?.at||Date.now()};
+  if(nk==='m')doc.members=[S.me,...sel.filter(u=>u!==S.me)];
+  if(await w(()=>evRef(nk,id).set(doc))){
+   if(e&&k!==nk)await w(()=>evRef(k,e.id).delete());
+   if(nk==='m'){const prev=k==='m'?(e.members||[]):[];notify(sel.filter(u=>!prev.includes(u)),'event',`${nameOf(S.me)}님이 일정을 공유했어요: ${doc.title} (${evRange(doc)})`,'calendar')}
+   S.calSel=o.date;closeModal()}});
+ const ed=$('#ed'),ed2=$('#ed2');
+ ed.addEventListener('change',()=>{if(!ed2.value||ed2.value<ed.value)ed2.value=ed.value});
+ ed2.addEventListener('change',()=>{if(ed2.value&&ed2.value<ed.value){ed2.value=ed.value;toast('종료 날짜는 시작 날짜보다 빠를 수 없어요')}});
+ $('#etime').addEventListener('change',ev=>{$('#trow').hidden=!ev.target.checked});
+ $('#esc').addEventListener('change',ev=>{$('#mrow').hidden=ev.target.value!=='__members'});
+ if(e&&can)$('#edel').onclick=()=>ask('이 일정을 삭제할까요?',()=>w(()=>evRef(k,e.id).delete()));
 }
 function meetingModal(m,preP=''){
  modal(`<form id="mf"><h2>${m?'회의록 수정':'새 회의록'}</h2>
@@ -832,7 +856,7 @@ const A={
  calToday:()=>{S.cal=null;S.calSel=today();render()},
  calDay:b=>{S.calSel=b.dataset.d;render()},
  newEvent:b=>eventModal(null,b.dataset.d),
- editEvent:b=>{const e=allEv().find(x=>x.id===b.dataset.id&&!!x.priv===!!b.dataset.p);if(e)eventModal(e)},
+ editEvent:b=>{const e=allEv().find(x=>x.id===b.dataset.id&&evKind(x)===(b.dataset.p||'s'));if(e)eventModal(e)},
  newChat:chatModal, openChat:b=>openChat(b.dataset.id), dm:b=>openDM(b.dataset.id),
  newMeeting:()=>meetingModal(null), viewMeeting:b=>{const m=S.meetings.find(x=>x.id===b.dataset.id);if(m)viewMeeting(m)},
  newMeetingP:b=>meetingModal(null,b.dataset.id),
@@ -900,6 +924,7 @@ function start(){
  sub(db.collection('tasks'),s=>S.tasks=rows(s));
  sub(db.collection('events'),s=>S.events=rows(s));
  sub(db.doc('data/users/'+me+'/state').collection('events'),s=>S.pevents=rows(s));
+ sub(db.collection('mevents').where('members','array-contains',me),s=>S.mevents=rows(s));
  sub(db.doc('data/users/'+me+'/folders'),s=>{if(s.exists){const d=s.data();S.fd={proj:[...(d.proj||[])],chat:[...(d.chat||[])],pm:{...(d.pm||{})},cm:{...(d.cm||{})}}}});
  sub(db.collection('meetings'),s=>S.meetings=rows(s));
  sub(db.collection('files'),s=>S.files=rows(s));
