@@ -107,7 +107,7 @@ main{max-width:1040px;margin:0 auto;padding:28px max(4vw,16px) 128px;width:100%}
 .cal .wd{min-height:auto;font-weight:700;text-align:center;cursor:default;padding:8px 0;color:var(--mut)}
 .cal .o{opacity:.4}.cal .sel{background:var(--card)}.cal .n{font-weight:800}.cal .td .n{background:var(--red);color:var(--onacc);border-radius:99px;padding:0 7px}
 .ev{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:4px solid var(--c);padding:1px 5px;margin-top:3px;border-radius:3px;background:color-mix(in srgb,var(--c) 12%,transparent)}
-@media(max-width:600px){.cal>div{min-height:54px;padding:4px}.ev{font-size:0;height:6px;padding:0;border-left-width:0;background:var(--c);margin-top:3px}}
+@media(max-width:600px){.cal>div{min-height:84px;padding:3px 2px}.cal .n{font-size:12px}.ev{font-size:10.5px!important;line-height:1.3;padding:1px 2px 1px 3px!important;border-left-width:2px!important;margin-top:2px;letter-spacing:-.03em;white-space:normal!important;text-overflow:clip!important;word-break:break-all;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.evt{display:none}}
 </style>
 
 <style>
@@ -207,6 +207,14 @@ a.card{color:inherit;text-decoration:none;transition:transform .15s,border-color
 .nic{font-size:20px;width:28px;text-align:center;flex:none}.ntx{display:block;line-height:1.45}.nitem.un .ntx{font-weight:700}.nitem:not(.un) .ntx{color:var(--mut)}
 .note{margin:0 0 20px}.note .ed{min-height:240px;font-size:16px;line-height:1.7}.note .rte{border:0;background:transparent}.note .tb{border-bottom:1px solid var(--line);padding:0 0 6px}
 [hidden]{display:none!important}
+.calhandle{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:12px 0 6px;border:0;background:none;cursor:grab;touch-action:none;color:var(--mut)}
+.calhandle span{width:44px;height:5px;background:var(--line);border-radius:3px!important}.calhandle:hover span{background:var(--mut)}
+.calhandle em{font-style:normal;font-size:12px}
+.cal .dots{display:none;gap:3px;justify-content:center;margin-top:6px}.cal .dots i{width:6px;height:6px;border-radius:50%!important;display:block}
+.cal.mini>div:not(.wd){min-height:56px!important}.cal.mini .ev,.cal.mini .more{display:none!important}.cal.mini .dots{display:flex}
+.cal.full>div:not(.wd){min-height:112px}
+@media(max-width:600px){.cal.full>div:not(.wd){min-height:104px}.cal.mini>div:not(.wd){min-height:50px!important;text-align:center}}
+.ev.tk{background:transparent!important;box-shadow:inset 0 0 0 1px var(--c)}
 .sws{display:flex;flex-wrap:wrap;gap:8px}.sws label{position:relative;cursor:pointer}.sws input{position:absolute;opacity:0;width:1px;height:1px}
 .sws span{display:grid;place-items:center;width:32px;height:32px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:11px;font-weight:700}
 .sws .auto span{width:auto;padding:0 10px;background:var(--card)}
@@ -309,9 +317,10 @@ const STATUS=[['todo','할 일','#8a93a3'],['doing','진행 중','#0a5cff'],['re
 const stLabel=k=>(STATUS.find(s=>s[0]===k)||STATUS[0])[1], stColor=k=>SK[S.skin].s[Math.max(0,STATUS.findIndex(s=>s[0]===k))];
 const fmtT=ts=>{if(!ts)return'';const d=new Date(ts);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const fmtD=s=>{if(!s)return'';const [y,m,d]=s.split('-');return `${+m}월 ${+d}일`};
-const S={db:null,user:null,me:null,admin:false,assets:null,loaded:{},members:{},approvals:{},projects:[],tasks:[],events:[],meetings:[],files:[],chats:[],rep:{mine:[],shared:[]},sug:{mine:[],shared:[]},reads:{},msgs:[],msgUnsub:null,chatId:null,started:false,qaAs:[],cal:null,calSel:today(),tabs:{},showDone:false,fProj:'',calShow:{ev:true,task:true},pevents:[],mevents:[],fd:{proj:[],chat:[],pm:{},cm:{}},notifs:[],fTab:{proj:'',chat:''},skin:'mono'};
+const S={db:null,user:null,me:null,admin:false,assets:null,loaded:{},members:{},approvals:{},projects:[],tasks:[],events:[],meetings:[],files:[],chats:[],rep:{mine:[],shared:[]},sug:{mine:[],shared:[]},reads:{},msgs:[],msgUnsub:null,chatId:null,started:false,qaAs:[],cal:null,calSel:today(),tabs:{},showDone:false,fProj:'',calShow:{ev:true,task:true},calMode:'full',pevents:[],mevents:[],fd:{proj:[],chat:[],pm:{},cm:{}},notifs:[],fTab:{proj:'',chat:''},skin:'mono'};
 try{const k=localStorage.getItem('skin');if(k==='mono'||k==='light')S.skin=k}catch{}
 document.documentElement.dataset.skin=S.skin;
+try{const cm=localStorage.getItem('calMode');if(cm==='full'||cm==='mini')S.calMode=cm}catch{}
 try{const c=JSON.parse(localStorage.getItem('calShow')||'null');if(c&&typeof c==='object')S.calShow={ev:c.ev!==false,task:c.task!==false}}catch{}
 
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2800)}
@@ -625,17 +634,22 @@ ${can?`<div class="qa" style="margin-bottom:8px"><input id="qa" data-keep autoco
 function chipsHtml(){return S.qaAs.map(u=>`<span class="chip">@${esc(nameOf(u))}<button data-a="rmAs" data-id="${esc(u)}" aria-label="빼기">×</button></span>`).join('')}
 
 /* ---------- calendar ---------- */
+function setCalMode(m){if(S.calMode===m)return;S.calMode=m;try{localStorage.setItem('calMode',m)}catch{}render()}
+let calY=null;
+document.addEventListener('pointerdown',e=>{if(e.target.closest('#calHandle'))calY=e.clientY;else calY=null});
+document.addEventListener('pointerup',e=>{if(calY==null)return;const dy=e.clientY-calY;calY=null;if(Math.abs(dy)>24){S.calDragged=true;setCalMode(dy<0?'mini':'full');setTimeout(()=>{S.calDragged=false},50)}});
 function calView(){
  const base=S.cal||today().slice(0,7);const [y,m]=base.split('-').map(Number);
  const first=new Date(y,m-1,1),start=new Date(y,m-1,1-first.getDay());const cells=[];
  for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);cells.push(d)}
  const evs=S.calShow.ev?allEv():[],dues=S.calShow.task?vTasks().filter(t=>t.due&&t.status!=='done'):[];
- const day=s=>[...evs.filter(e=>evOn(e,s)).sort((a,b)=>((evEnd(b)!==b.date)-(evEnd(a)!==a.date))||((a.allDay||!a.start?'':a.start)<(b.allDay||!b.start?'':b.start)?-1:1)).map(e=>({k:'e',e,c:evColor(e),t:(e.priv?'(나만) ':'')+(evTime(e)&&e.date===s?evTime(e).split('~')[0]+' ':'')+e.title,r:evEnd(e)!==e.date?evRange(e):''})),...dues.filter(t=>t.due===s).map(t=>({k:'t',e:t,c:col(projOf(t.projectId)?.color),t:'마감 · '+t.title}))];
+ const day=s=>[...evs.filter(e=>evOn(e,s)).sort((a,b)=>((evEnd(b)!==b.date)-(evEnd(a)!==a.date))||((a.allDay||!a.start?'':a.start)<(b.allDay||!b.start?'':b.start)?-1:1)).map(e=>({k:'e',e,c:evColor(e),t:(e.priv?'(나만) ':'')+(evTime(e)&&e.date===s?evTime(e).split('~')[0]+' ':'')+e.title,tt:(e.priv?'(나만) ':'')+e.title,tm:evTime(e)&&e.date===s?evTime(e).split('~')[0]:'',r:evEnd(e)!==e.date?evRange(e):''})),...dues.filter(t=>t.due===s).map(t=>({k:'t',e:t,c:col(projOf(t.projectId)?.color),t:'마감 · '+t.title}))];
  const sel=day(S.calSel);
  return `<div class="head"><h1>${y}년 ${m}월</h1><div class="row"><button class="btn sm" data-a="calMove" data-d="-1" aria-label="이전 달">‹</button><button class="btn sm" data-a="calToday">오늘</button><button class="btn sm" data-a="calMove" data-d="1" aria-label="다음 달">›</button><button class="btn pri" data-a="newEvent">+ 일정</button></div></div>
 <div class="tabs" role="group" aria-label="캘린더에 보일 항목"><button type="button" class="${S.calShow.ev?'on':''}" data-a="calShow" data-k="ev" aria-pressed="${S.calShow.ev}">${S.calShow.ev?'✓ ':''}일정</button><button type="button" class="${S.calShow.task?'on':''}" data-a="calShow" data-k="task" aria-pressed="${S.calShow.task}">${S.calShow.task?'✓ ':''}할 일 마감</button></div>
-<div class="cal">${'일월화수목금토'.split('').map(d=>`<div class="wd">${d}</div>`).join('')}${cells.map(d=>{const s=ymd(d),it=day(s);return `<div data-a="calDay" data-d="${s}" class="${d.getMonth()!==m-1?'o':''} ${s===today()?'td':''} ${s===S.calSel?'sel':''}"><span class="n">${d.getDate()}</span>${it.slice(0,3).map(x=>`<span class="ev" style="--c:${esc(x.c)}">${esc(x.t)}</span>`).join('')}${it.length>3?`<span class="mut">+${it.length-3}</span>`:''}</div>`}).join('')}</div>
-<section class="card" style="margin-top:16px"><div class="row"><h2 class="sp">${fmtD(S.calSel)}</h2><button class="btn sm" data-a="newEvent" data-d="${S.calSel}">이 날 일정 추가</button></div>
+<div class="cal ${S.calMode}" id="calGrid">${'일월화수목금토'.split('').map(d=>`<div class="wd">${d}</div>`).join('')}${cells.map(d=>{const s=ymd(d),it=day(s);return `<div data-a="calDay" data-d="${s}" class="${d.getMonth()!==m-1?'o':''} ${s===today()?'td':''} ${s===S.calSel?'sel':''}"><span class="n">${d.getDate()}</span>${it.slice(0,3).map(x=>`<span class="ev${x.k==='t'?' tk':''}" style="--c:${esc(x.c)}">${x.tm?`<span class="evt">${esc(x.tm)} </span>`:''}${esc(x.k==='t'?'☐ '+x.e.title:x.tt)}</span>`).join('')}${it.length>3?`<span class="mut more">+${it.length-3}</span>`:''}${it.length?`<span class="dots">${it.slice(0,4).map(x=>`<i style="background:${esc(x.c)}"></i>`).join('')}</span>`:''}</div>`}).join('')}</div>
+<button type="button" class="calhandle" id="calHandle" data-a="calMode" aria-label="${S.calMode==='full'?'달력 접기':'달력 펼치기'}" aria-expanded="${S.calMode==='full'}"><span></span><em>${S.calMode==='full'?'위로 올려 접기':'아래로 내려 펼치기'}</em></button>
+<section class="card" style="margin-top:8px"><div class="row"><h2 class="sp">${fmtD(S.calSel)}</h2><button class="btn sm" data-a="newEvent" data-d="${S.calSel}">이 날 일정 추가</button></div>
 ${sel.length?`<ul class="list">${sel.map(x=>`<li><span class="dot" style="background:${esc(x.c)}"></span><button class="sp" data-a="${x.k==='e'?'editEvent':'openTask'}" data-id="${esc(x.e.id)}" data-p="${x.k==='e'?evKind(x.e):''}" style="border:0;background:none;text-align:left;cursor:pointer;padding:0;font-weight:600">${esc(x.t)}</button><span class="mut sm-t">${x.k==='e'?esc((x.r?x.r+' · ':'')+(evTime(x.e)?evTime(x.e)+' · ':'')+evScope(x.e)):esc(projOf(x.e.projectId)?.title||'')}</span></li>`).join('')}</ul>`:'<p class="mut">일정이 없어요.</p>'}</section>`;
 }
 
@@ -853,6 +867,7 @@ const A={
  go:b=>{closeModal();location.hash=b.dataset.h},
  fTab:b=>{S.fTab={...S.fTab,[b.dataset.k]:b.dataset.v};render()},
  folders:b=>foldersModal(b.dataset.k),
+ calMode:()=>S.calDragged?null:setCalMode(S.calMode==='full'?'mini':'full'),
  calToday:()=>{S.cal=null;S.calSel=today();render()},
  calDay:b=>{S.calSel=b.dataset.d;render()},
  newEvent:b=>eventModal(null,b.dataset.d),
