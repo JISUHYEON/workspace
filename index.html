@@ -234,6 +234,12 @@ a.card{color:inherit;text-decoration:none;transition:transform .15s,border-color
 .cal.full>div:not(.wd){min-height:112px}
 @media(max-width:600px){.cal.full>div:not(.wd){min-height:104px}.cal.mini>div:not(.wd){min-height:50px!important;text-align:center}}
 .ev.tk{background:transparent!important;box-shadow:inset 0 0 0 1px var(--c)}
+.gchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.gpick{border:0;cursor:pointer;min-height:32px}
+.pbulk{display:grid;gap:10px;margin:0 0 10px}.pbulk .tabs{margin:0}.pbar{gap:8px}
+.plist{max-height:320px;overflow:auto;border-top:1px solid var(--line)}
+.prow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.pname{display:flex;align-items:center;gap:10px;flex:1;min-width:0}.pname>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prow .av{width:30px;height:30px;font-size:13px}
+.seg3{display:inline-flex;flex:none;border:1px solid var(--line)}.seg3 button{min-height:34px;padding:0 12px;border:0;background:var(--card);color:var(--mut);font-size:13px;font-weight:650;cursor:pointer}.seg3 button+button{border-left:1px solid var(--line)}
+.seg3 button.on{background:var(--ink);color:var(--bg)}.prow .seg3 button[data-v=none].on{background:var(--mut);color:var(--bg)}
 .sws{display:flex;flex-wrap:wrap;gap:8px}.sws label{position:relative;cursor:pointer}.sws input{position:absolute;opacity:0;width:1px;height:1px}
 .sws span{display:grid;place-items:center;width:32px;height:32px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:11px;font-weight:700}
 .sws .auto span{width:auto;padding:0 10px;background:var(--card)}
@@ -336,7 +342,7 @@ const STATUS=[['todo','할 일','#8a93a3'],['doing','진행 중','#0a5cff'],['re
 const stLabel=k=>(STATUS.find(s=>s[0]===k)||STATUS[0])[1], stColor=k=>SK[S.skin].s[Math.max(0,STATUS.findIndex(s=>s[0]===k))];
 const fmtT=ts=>{if(!ts)return'';const d=new Date(ts);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const fmtD=s=>{if(!s)return'';const [y,m,d]=s.split('-');return `${+m}월 ${+d}일`};
-const S={db:null,user:null,me:null,admin:false,assets:null,loaded:{},members:{},approvals:{},projects:[],tasks:[],events:[],meetings:[],files:[],chats:[],rep:{mine:[],shared:[]},sug:{mine:[],shared:[]},reads:{},msgs:[],msgUnsub:null,chatId:null,started:false,qaAs:[],cal:null,calSel:today(),tabs:{},showDone:false,fProj:'',calShow:{ev:true,task:true},calMode:'full',pevents:[],mevents:[],fd:{proj:[],chat:[],pm:{},cm:{}},notifs:[],fTab:{proj:'',chat:''},skin:'mono'};
+const S={db:null,user:null,me:null,admin:false,assets:null,loaded:{},members:{},approvals:{},projects:[],tasks:[],events:[],meetings:[],files:[],chats:[],rep:{mine:[],shared:[]},sug:{mine:[],shared:[]},reads:{},msgs:[],msgUnsub:null,chatId:null,started:false,qaAs:[],cal:null,calSel:today(),tabs:{},showDone:false,fProj:'',calShow:{ev:true,task:true},calMode:'full',pevents:[],mevents:[],groups:[],fd:{proj:[],chat:[],pm:{},cm:{}},notifs:[],fTab:{proj:'',chat:''},skin:'mono'};
 try{const k=localStorage.getItem('skin');if(k==='mono'||k==='light')S.skin=k}catch{}
 document.documentElement.dataset.skin=S.skin;
 try{const cm=localStorage.getItem('calMode');if(cm==='full'||cm==='mini')S.calMode=cm}catch{}
@@ -715,10 +721,22 @@ ${l.length?`<section class="card"><ul class="list">${l.map(d=>`<li><span class="
 }
 
 /* ---------- members ---------- */
+function groupModal(g){
+ modal(`<form id="mf"><h2>${g?'그룹 편집':'새 그룹'}</h2><p class="mut sm-t" style="margin:4px 0 0">한 사람이 여러 그룹에 들어갈 수 있어요.</p>
+<label class="f" for="gn">그룹 이름</label><input id="gn" name="name" required maxlength="30" value="${esc(g?.name||'')}" placeholder="예: 찬양팀">
+<label class="f">멤버</label><input id="gq" type="search" placeholder="이름 검색" aria-label="멤버 검색" autocomplete="off" style="margin-bottom:8px"><div class="picks" id="gpicks" style="max-height:300px">${approved().map(u=>`<label data-key="${esc(nameOf(u).toLowerCase())}"><input type="checkbox" name="gm" value="${esc(u)}" ${(g?.members||[]).includes(u)?'checked':''}>${esc(nameOf(u))}</label>`).join('')}</div>
+<div class="act">${g?'<button class="btn dan" type="button" id="gdel" style="margin-right:auto">삭제</button>':''}<button class="btn" type="button" data-a="close">취소</button><button class="btn pri">저장</button></div></form>`,async f=>{
+  const o=fd(f),name=(o.name||'').trim();if(!name)return;const id=g?.id||nid('g');
+  if(await w(()=>S.db.doc('groups/'+id).set({name,members:arr(o.gm),by:g?.by||S.me,at:g?.at||Date.now(),updatedAt:Date.now()})))closeModal()});
+ $('#gq').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();$$('#gpicks label').forEach(l=>{l.hidden=!!q&&!l.dataset.key.includes(q)})});
+ if(g)$('#gdel').onclick=()=>ask(`'${esc(g.name)}' 그룹을 삭제할까요? 멤버는 그대로 남아요.`,()=>w(()=>S.db.doc('groups/'+g.id).delete()));
+}
 function membersView(){
  const pend=Object.keys(S.members).filter(u=>!S.approvals[u]),ok=approved(),rej=Object.keys(S.members).filter(u=>S.approvals[u]?.status==='rejected');
  return `<div class="head"><h1>멤버</h1><span class="mut">승인된 멤버 ${ok.length}명</span></div>
 ${S.admin?`<section class="card" style="margin-bottom:16px"><h2 style="margin-bottom:6px">가입 신청 ${pend.length}</h2>${pend.length?`<ul class="list">${pend.map(u=>`<li>${av(u)}<span class="sp"><b>${esc(nameOf(u))}</b><br><span class="mut sm-t">${esc(S.members[u].role||'')} · ${fmtT(S.members[u].at)}</span></span><button class="btn sm pri" data-a="approve" data-id="${esc(u)}">승인</button><button class="btn sm dan" data-a="reject" data-id="${esc(u)}">거절</button></li>`).join('')}</ul>`:'<p class="mut">대기 중인 신청이 없어요.</p>'}</section>`:''}
+${S.admin||S.groups.length?`<section class="card" style="margin-bottom:16px"><div class="row" style="margin-bottom:6px"><h2 class="sp">그룹 ${S.groups.length}</h2>${S.admin?'<button class="btn sm pri" data-a="newGroup">+ 그룹 만들기</button>':''}</div>
+${S.groups.length?`<ul class="list">${S.groups.map(g=>`<li><span class="sp"><b>${esc(g.name)}</b> <span class="mut sm-t">${(g.members||[]).length}명</span><br><span class="mut sm-t">${(g.members||[]).filter(u=>S.members[u]).map(nameOf).map(esc).join(', ')||'멤버 없음'}</span></span>${S.admin?`<button class="btn sm" data-a="editGroup" data-id="${esc(g.id)}">편집</button>`:''}</li>`).join('')}</ul>`:'<p class="mut sm-t">찬양팀, 미디어팀, 리더처럼 그룹을 만들어 두면 프로젝트 권한, 채팅, 일정, 보고서에서 한 번에 고를 수 있어요.</p>'}</section>`:''}
 <section class="card"><ul class="list">${ok.map(u=>`<li>${av(u)}<span class="sp"><b>${esc(nameOf(u))}</b>${u===S.me?' <span class="mut sm-t">(나)</span>':''}<br><span class="mut sm-t">${esc(S.members[u].role||'')}</span></span>${u!==S.me?`<button class="btn sm" data-a="dm" data-id="${esc(u)}">대화</button>`:''}${S.approvals[u]?.role==='admin'?'<span class="chip">관리자</span>':''}${S.admin&&u!==S.me?`<button class="btn sm" data-a="setRole" data-id="${esc(u)}">${S.approvals[u]?.role==='admin'?'관리자 해제':'관리자로'}</button><button class="btn sm dan" data-a="reject" data-id="${esc(u)}">내보내기</button>`:''}</li>`).join('')}</ul></section>
 ${S.admin&&rej.length?`<section class="card" style="margin-top:16px"><h2 style="margin-bottom:6px">거절·내보낸 멤버</h2><ul class="list">${rej.map(u=>`<li>${av(u)}<span class="sp">${esc(nameOf(u))}</span><button class="btn sm" data-a="approve" data-id="${esc(u)}">다시 승인</button></li>`).join('')}</ul></section>`:''}`;
 }
@@ -728,11 +746,26 @@ let mSubmit=null;
 function modal(html,onSubmit){$('#modal').innerHTML=html;setupEditors($('#modal'));$('#ov').classList.add('on');mSubmit=onSubmit;setTimeout(()=>$('#modal input:not([type=checkbox]):not([hidden]),#modal .ed,#modal button')?.focus(),30)}
 function closeModal(){$('#ov').classList.remove('on');$('#modal').innerHTML='';mSubmit=null}
 function ask(text,yes){modal(`<h2>${text}</h2><div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri dan" type="button" id="yes">확인</button></div>`);$('#yes').onclick=()=>{closeModal();yes()}}
-const picks=(name,sel=[],pool=approved().filter(u=>u!==S.me))=>pool.length?`<div class="picks">${pool.map(u=>`<label><input type="checkbox" name="${name}" value="${esc(u)}" ${sel.includes(u)?'checked':''}>${esc(nameOf(u))}</label>`).join('')}</div>`:'<p class="mut sm-t">선택할 수 있는 멤버가 없어요.</p>';
+const gChips=pool=>{const gs=S.groups.filter(g=>(g.members||[]).some(u=>pool.includes(u)));return gs.length?`<div class="gchips"><span class="mut sm-t">그룹으로 고르기</span>${gs.map(g=>`<button type="button" class="chip gpick" data-gpick="${esc(g.id)}">${esc(g.name)} <span class="mut">${(g.members||[]).filter(u=>pool.includes(u)).length}</span></button>`).join('')}</div>`:''};
+const picks=(name,sel=[],pool=approved().filter(u=>u!==S.me))=>pool.length?`<div class="pickwrap">${gChips(pool)}<div class="picks">${pool.map(u=>`<label><input type="checkbox" name="${name}" value="${esc(u)}" ${sel.includes(u)?'checked':''}>${esc(nameOf(u))}</label>`).join('')}</div></div>`:'<p class="mut sm-t">선택할 수 있는 멤버가 없어요.</p>';
 const projSel=(v='',onlyEdit=false)=>`<select name="projectId"><option value="">전체 공개 (모든 멤버)</option>${S.projects.filter(p=>!onlyEdit||canEditP(p)).map(p=>`<option value="${esc(p.id)}" ${v===p.id?'selected':''}>${esc(p.title)} 멤버만</option>`).join('')}</select>`;
 const fd=f=>{const o={};new FormData(f).forEach((v,k)=>{if(k in o){o[k]=[].concat(o[k],v)}else o[k]=v});return o};
 const arr=v=>v==null?[]:[].concat(v);
 
+function grpTabs(pool){const gs=S.groups.map(g=>[g,(g.members||[]).filter(u=>pool.includes(u)).length]).filter(x=>x[1]);
+ return `<button type="button" data-g="" class="on">전체 <span class="mut">${pool.length}</span></button>`+gs.map(([g,n])=>`<button type="button" data-g="${esc(g.id)}">${esc(g.name)} <span class="mut">${n}</span></button>`).join('')+(S.admin&&!S.groups.length?'<span class="mut sm-t" style="align-self:center;white-space:nowrap">멤버 화면에서 그룹을 만들면 여기에 나와요</span>':'')}
+function permUI(){const f=$('#mf');if(!f||!f.querySelector('.plist'))return;let grp='',q='';
+ const rows=()=>[...f.querySelectorAll('.prow')];
+ const setV=(r,v)=>{r.dataset.v=v;r.querySelectorAll('.seg3 button').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)})};
+ const count=()=>{const c={edit:0,view:0,none:0};rows().forEach(r=>c[r.dataset.v]++);$('#pcnt').textContent=`편집 ${c.edit} · 보기 ${c.view} · 숨김 ${c.none}`};
+ const filter=()=>{const gm=grp?(S.groups.find(x=>x.id===grp)?.members||[]):null;rows().forEach(r=>{r.hidden=!((!gm||gm.includes(r.dataset.uid))&&(!q||r.dataset.key.includes(q)))})};
+ f.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.closest('.prow')&&b.dataset.v){setV(b.closest('.prow'),b.dataset.v);count();return}
+  if(b.dataset.bulk){const vis=rows().filter(r=>!r.hidden);vis.forEach(r=>setV(r,b.dataset.bulk));count();toast(`${vis.length}명을 ${{edit:'편집',view:'보기',none:'숨김'}[b.dataset.bulk]}으로 바꿨어요`);return}
+  if(b.closest('#pgrp')){grp=b.dataset.g;$$('#pgrp button').forEach(x=>x.classList.toggle('on',x===b));filter();return}});
+ $('#pq').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();filter()});
+ $('#pcopy')?.addEventListener('change',e=>{const src=projOf(e.target.value);if(!src)return;rows().forEach(r=>{const u=r.dataset.uid;setV(r,(src.editors||[]).includes(u)?'edit':(src.viewers||[]).includes(u)?'view':'none')});count();toast(`'${src.title}' 권한을 불러왔어요`);e.target.value=''});
+ count()}
 function projectModal(p){
  const pool=approved().filter(u=>u!==S.me&&u!==p?.ownerId);
  const lvl=u=>p?((p.editors||[]).includes(u)?'edit':(p.viewers||[]).includes(u)?'view':'none'):'none';
@@ -741,12 +774,16 @@ function projectModal(p){
 <label class="f" for="pd">설명</label><textarea id="pd" name="desc" style="min-height:70px">${esc(p?.desc||'')}</textarea>
 <label class="f">색</label>${swatches('color',col(p?.color)||PAL[S.projects.length%PAL.length])}
 <label class="f">참여 권한</label><p class="mut sm-t" style="margin:0 0 6px">편집: 업무 추가·수정 가능 / 보기: 읽기만 / 숨김: 프로젝트가 안 보여요</p>
-<div style="max-height:260px;overflow:auto">${pool.length?pool.map(u=>`<div class="acc"><span>${esc(nameOf(u))} <span class="mut sm-t">${esc(S.members[u]?.role||'')}</span></span><select class="accs" data-uid="${esc(u)}" aria-label="${esc(nameOf(u))} 권한"><option value="edit" ${lvl(u)==='edit'?'selected':''}>편집</option><option value="view" ${lvl(u)==='view'?'selected':''}>보기</option><option value="none" ${lvl(u)==='none'?'selected':''}>숨김</option></select></div>`).join(''):'<p class="mut sm-t">아직 다른 승인된 멤버가 없어요.</p>'}</div>
+${pool.length?`<div class="pbulk">${S.projects.filter(x=>x.id!==p?.id).length?`<select id="pcopy" aria-label="다른 프로젝트 권한 불러오기"><option value="">다른 프로젝트 권한 불러오기…</option>${S.projects.filter(x=>x.id!==p?.id).map(x=>`<option value="${esc(x.id)}">${esc(x.title)}와 같은 권한으로</option>`).join('')}</select>`:''}<input id="pq" type="search" placeholder="이름·소속 검색" aria-label="멤버 검색" autocomplete="off">
+<div class="tabs fbar" id="pgrp" role="group" aria-label="소속별 보기">${grpTabs(pool)}</div>
+<div class="row pbar"><span class="sm-t sp" id="pcnt"></span><span class="sm-t mut">보이는 사람 모두</span><div class="seg3"><button type="button" data-bulk="edit">편집</button><button type="button" data-bulk="view">보기</button><button type="button" data-bulk="none">숨김</button></div></div></div>
+<div class="plist">${pool.map(u=>{const r=(S.members[u]?.role||'').trim(),v=lvl(u);return `<div class="prow" data-uid="${esc(u)}" data-v="${v}" data-g="${esc(r||'소속 없음')}" data-key="${esc((nameOf(u)+' '+r).toLowerCase())}"><span class="pname">${av(u)}<span><b>${esc(nameOf(u))}</b>${r?` <span class="mut sm-t">${esc(r)}</span>`:''}</span></span><div class="seg3" role="radiogroup" aria-label="${esc(nameOf(u))} 권한">${[['edit','편집'],['view','보기'],['none','숨김']].map(([k,l])=>`<button type="button" role="radio" data-v="${k}" class="${v===k?'on':''}" aria-checked="${v===k}">${l}</button>`).join('')}</div></div>`}).join('')}</div>`:'<p class="mut sm-t">아직 다른 승인된 멤버가 없어요.</p>'}
 <div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">저장</button></div></form>`,async f=>{
   const o=fd(f),owner=p?.ownerId||S.me,ed=[owner],vw=[];
-  $$('.accs').forEach(s=>{if(s.value==='edit')ed.push(s.dataset.uid);else if(s.value==='view')vw.push(s.dataset.uid)});
+  $$('#mf .prow').forEach(r=>{if(r.dataset.v==='edit')ed.push(r.dataset.uid);else if(r.dataset.v==='view')vw.push(r.dataset.uid)});
   const id=p?.id||nid('p');const doc={title:o.title.trim(),desc:o.desc.trim(),color:o.color||PAL[0],ownerId:owner,editors:ed,viewers:vw,members:[...ed,...vw],createdAt:p?.createdAt||Date.now(),updatedAt:Date.now()};
   if(await w(()=>p?S.db.doc('projects/'+id).update(doc):S.db.doc('projects/'+id).set(doc))){const prev=new Set(p?.members||[]);notify(doc.members.filter(u=>!prev.has(u)),'project',`${nameOf(S.me)}님이 '${doc.title}' 프로젝트에 초대했어요`,'project-'+id);closeModal();location.hash='project-'+id}});
+ permUI();
 }
 function taskModal(t){
  const p=projOf(t.projectId),can=canEditP(p),mine=(t.assignees||[]).includes(S.me);
@@ -873,6 +910,8 @@ const A={
  calShow:b=>{S.calShow={...S.calShow,[b.dataset.k]:!S.calShow[b.dataset.k]};try{localStorage.setItem('calShow',JSON.stringify(S.calShow))}catch{}render()},
  dark:b=>{S.skin=S.skin==='mono'?'light':'mono';document.documentElement.dataset.skin=S.skin;try{localStorage.setItem('skin',S.skin)}catch{}render();if(b.closest('#modal'))moreSheet()},
  more:moreSheet,
+ newGroup:()=>groupModal(null),
+ editGroup:b=>{const g=S.groups.find(x=>x.id===b.dataset.id);if(g)groupModal(g)},
  notifs:notifSheet,
  readAll:async()=>{for(const n of S.notifs.filter(n=>!n.read))await w(()=>S.db.doc('notifs/'+n.id).update({read:true}),'');notifSheet()},
  openNotif:b=>{const id=b.dataset.id;if(id.startsWith('c:')){closeModal();location.hash='chat';openChat(id.slice(2));return}
@@ -917,6 +956,7 @@ function mention(){
 function pickMention(u){const inp=$('#qa'),c=inp.selectionStart,pre=inp.value.slice(0,c).replace(/@([^\s@]*)$/,''),post=inp.value.slice(c);inp.value=pre+post;S.qaAs.push(u);$('#qaChips').innerHTML=chipsHtml();$('#mention').hidden=true;inp.focus();inp.setSelectionRange(pre.length,pre.length)}
 
 document.addEventListener('click',e=>{
+ const gp=e.target.closest('[data-gpick]');if(gp){const g=S.groups.find(x=>x.id===gp.dataset.gpick),wrap=gp.closest('.pickwrap');if(g&&wrap){const boxes=[...wrap.querySelectorAll('.picks input[type=checkbox]')].filter(b=>(g.members||[]).includes(b.value));const all=boxes.length&&boxes.every(b=>b.checked);boxes.forEach(b=>b.checked=!all);toast(`${g.name} ${boxes.length}명을 ${all?'뺐어요':'골랐어요'}`)}return}
  const li=e.target.closest('#mention li');if(li){pickMention(li.dataset.u);return}
  if(e.target.id==='ov'){closeModal();return}
  const b=e.target.closest('[data-a]');if(!b||b.tagName==='SELECT'||b.type==='checkbox')return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b)}
@@ -960,6 +1000,7 @@ function start(){
  sub(db.collection('events'),s=>S.events=rows(s));
  sub(db.doc('data/users/'+me+'/state').collection('events'),s=>S.pevents=rows(s));
  sub(db.collection('mevents').where('members','array-contains',me),s=>S.mevents=rows(s));
+ sub(db.collection('groups'),s=>S.groups=rows(s).sort((a,b)=>(a.name||'').localeCompare(b.name||'','ko')));
  sub(db.doc('data/users/'+me+'/folders'),s=>{if(s.exists){const d=s.data();S.fd={proj:[...(d.proj||[])],chat:[...(d.chat||[])],pm:{...(d.pm||{})},cm:{...(d.cm||{})}}}});
  sub(db.collection('meetings'),s=>S.meetings=rows(s));
  sub(db.collection('files'),s=>S.files=rows(s));
