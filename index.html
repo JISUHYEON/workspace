@@ -375,6 +375,10 @@ const evColor=e=>e.color?col(e.color):e.priv?'#c4c4c4':e.mem?'#9edbd8':(col(proj
 const evScope=e=>e.priv?'나만 보기':e.mem?((e.members||[]).filter(u=>u!==S.me).map(nameOf).slice(0,3).join(', ')+((e.members||[]).length>4?' 외':'')+'와 공유'):(projOf(e.projectId)?.title||'전체 공유');
 const projOf=id=>S.projects.find(p=>p.id===id);
 const visProj=id=>!id||!!projOf(id);
+const grpOf=id=>S.groups.find(g=>g.id===id);
+const visMeet=m=>m.groupId?(m.by===S.me||S.admin||(grpOf(m.groupId)?.members||[]).includes(S.me)):visProj(m.projectId);
+const meetScope=m=>m.groupId?((grpOf(m.groupId)?.name||'그룹')+' 그룹'):(projOf(m.projectId)?.title||'전체 공개');
+const meetSel=m=>{const v=m?.groupId?'g:'+m.groupId:(m?.projectId||'');const gs=S.groups.filter(g=>S.admin||(g.members||[]).includes(S.me)||g.id===m?.groupId);return `<select name="projectId"><option value="">전체 공개 (모든 멤버)</option>${S.projects.length?`<optgroup label="프로젝트">${S.projects.map(p=>`<option value="${esc(p.id)}" ${v===p.id?'selected':''}>${esc(p.title)} 멤버만</option>`).join('')}</optgroup>`:''}${gs.length?`<optgroup label="그룹">${gs.map(g=>`<option value="g:${esc(g.id)}" ${v==='g:'+g.id?'selected':''}>${esc(g.name)} 그룹만</option>`).join('')}</optgroup>`:''}</select>`};
 const canEditP=p=>!!p&&(p.ownerId===S.me||(p.editors||[]).includes(S.me));
 const vTasks=()=>S.tasks.filter(t=>projOf(t.projectId));
 const myTasks=()=>vTasks().filter(t=>(t.assignees||[]).includes(S.me));
@@ -695,9 +699,9 @@ function chatView(){
 function projFilter(){return `<select data-a="fProj" aria-label="프로젝트 필터" style="width:auto"><option value="">전체</option><option value="__none" ${S.fProj==='__none'?'selected':''}>프로젝트 없음</option>${S.projects.map(p=>`<option value="${esc(p.id)}" ${S.fProj===p.id?'selected':''}>${esc(p.title)}</option>`).join('')}</select>`}
 const byF=x=>!S.fProj||(S.fProj==='__none'?!x.projectId:x.projectId===S.fProj);
 function meetView(){
- const l=S.meetings.filter(m=>visProj(m.projectId)&&byF(m)).sort((a,b)=>(b.date||'')<(a.date||'')?-1:1);
- return `<div class="head"><div><h1>회의록</h1><p class="mut" style="margin:6px 0 0">프로젝트에 연결한 회의록은 그 프로젝트 멤버만 볼 수 있어요.</p></div><div class="row">${projFilter()}<button class="btn pri" data-a="newMeeting">+ 회의록</button></div></div>
-${l.length?`<div class="grid g2">${l.map(m=>{const p=projOf(m.projectId);return `<button class="card" data-a="viewMeeting" data-id="${esc(m.id)}" style="text-align:left;border:0;cursor:pointer;border-left:6px solid ${esc(col(p?.color)||'var(--line)')}"><span class="mut sm-t">${fmtD(m.date)} · ${esc(p?.title||'전체 공개')}</span><h2 style="margin:4px 0 6px">${esc(m.title)}</h2>${hasRich(m.remain)?'<span class="chip" style="background:color-mix(in srgb,var(--amber) 25%,transparent)">남은 안건 있음</span> ':''}<span class="mut sm-t">${esc(textOf(m.decisions||m.content||'').slice(0,90))}</span></button>`}).join('')}</div>`:'<div class="empty">회의록이 없어요.</div>'}`;
+ const l=S.meetings.filter(m=>visMeet(m)&&byF(m)).sort((a,b)=>(b.date||'')<(a.date||'')?-1:1);
+ return `<div class="head"><div><h1>회의록</h1><p class="mut" style="margin:6px 0 0">프로젝트나 그룹을 고르면 그 멤버만 볼 수 있어요.</p></div><div class="row">${projFilter()}<button class="btn pri" data-a="newMeeting">+ 회의록</button></div></div>
+${l.length?`<div class="grid g2">${l.map(m=>{const p=projOf(m.projectId);return `<button class="card" data-a="viewMeeting" data-id="${esc(m.id)}" style="text-align:left;border:0;cursor:pointer;border-left:6px solid ${esc(col(p?.color)||'var(--line)')}"><span class="mut sm-t">${fmtD(m.date)} · ${esc(meetScope(m))}</span><h2 style="margin:4px 0 6px">${esc(m.title)}</h2>${hasRich(m.remain)?'<span class="chip" style="background:color-mix(in srgb,var(--amber) 25%,transparent)">남은 안건 있음</span> ':''}<span class="mut sm-t">${esc(textOf(m.decisions||m.content||'').slice(0,90))}</span></button>`}).join('')}</div>`:'<div class="empty">회의록이 없어요.</div>'}`;
 }
 
 /* ---------- files ---------- */
@@ -833,7 +837,7 @@ ${e&&k!=='p'?`<p class="mut sm-t">등록: ${esc(nameOf(e.by))}</p>`:''}
 function meetingModal(m,preP=''){
  modal(`<form id="mf"><h2>${m?'회의록 수정':'새 회의록'}</h2>
 <div class="grid g2" style="gap:8px"><div><label class="f" for="mt">회의 제목</label><input id="mt" name="title" required value="${esc(m?.title||'')}"></div><div><label class="f" for="md">날짜</label><input id="md" type="date" name="date" value="${esc(m?.date||today())}"></div></div>
-<label class="f">공개 범위</label>${projSel(m?.projectId||preP)}
+<label class="f">공개 범위</label>${meetSel(m||{projectId:preP})}
 <label class="f">참석자</label>${picks('att',m?.attendees||[S.me],approved())}
 <label class="f" for="ma">안건</label><textarea class="rt" id="ma" name="agenda">${esc(m?.agenda||'')}</textarea>
 <label class="f" for="mc">논의 내용</label><textarea class="rt" id="mc" name="content">${esc(m?.content||'')}</textarea>
@@ -841,11 +845,11 @@ function meetingModal(m,preP=''){
 <label class="f" for="mr">해결 못한 남은 안건</label><textarea class="rt" id="mr" name="remain" placeholder="다음 회의에서 다시 다룰 안건">${esc(m?.remain||'')}</textarea>
 <label class="f" for="mn">다음에 할 일</label><textarea class="rt" id="mn" name="next">${esc(m?.next||'')}</textarea>
 <div class="act"><button class="btn" type="button" data-a="close">취소</button><button class="btn pri">저장</button></div></form>`,async f=>{
-  const o=fd(f),id=m?.id||nid('m');if(await w(()=>S.db.doc('meetings/'+id).set({title:o.title.trim(),date:o.date,projectId:o.projectId||'',attendees:arr(o.att),agenda:o.agenda,content:o.content,decisions:o.decisions,remain:o.remain||'',next:o.next,by:m?.by||S.me,at:m?.at||Date.now(),updatedAt:Date.now()}))){if(!m)notify(projMembers(o.projectId),'meeting',`${nameOf(S.me)}님이 새 글을 올렸어요: ${o.title.trim()}`,o.projectId?'project-'+o.projectId:'meetings');closeModal()}});
+  const o=fd(f),id=m?.id||nid('m'),gid=(o.projectId||'').startsWith('g:')?o.projectId.slice(2):'';if(gid)o.projectId='';if(await w(()=>S.db.doc('meetings/'+id).set({title:o.title.trim(),date:o.date,projectId:o.projectId||'',groupId:gid,attendees:arr(o.att),agenda:o.agenda,content:o.content,decisions:o.decisions,remain:o.remain||'',next:o.next,by:m?.by||S.me,at:m?.at||Date.now(),updatedAt:Date.now()}))){if(!m)notify(gid?(grpOf(gid)?.members||[]):projMembers(o.projectId),'meeting',`${nameOf(S.me)}님이 새 글을 올렸어요: ${o.title.trim()}`,o.projectId?'project-'+o.projectId:'meetings');closeModal()}});
 }
 function viewMeeting(m){const p=projOf(m.projectId),can=m.by===S.me||S.admin||canEditP(p);
  const sec=(t,v,c='')=>hasRich(v)?`<div class="sec ${c}"><h3>${t}</h3>${rich(v)}</div>`:'';
- modal(`<p class="mut sm-t" style="margin:0">${fmtD(m.date)} · ${esc(p?.title||'전체 공개')} · 작성 ${esc(nameOf(m.by))}</p><h2>${esc(m.title)}</h2>
+ modal(`<p class="mut sm-t" style="margin:0">${fmtD(m.date)} · ${esc(meetScope(m))} · 작성 ${esc(nameOf(m.by))}</p><h2>${esc(m.title)}</h2>
 <div class="sec"><h3>참석자</h3>${(m.attendees||[]).map(u=>`<span class="chip">${esc(nameOf(u))}</span>`).join(' ')||'-'}</div>${sec('안건',m.agenda)}${sec('논의 내용',m.content)}${sec('결정 사항',m.decisions)}${sec('해결 못한 남은 안건',m.remain,'remain')}${sec('다음에 할 일',m.next)}
 <div class="act">${can?`<button class="btn dan" type="button" id="mdel" style="margin-right:auto">삭제</button><button class="btn" type="button" id="medit">수정</button>`:''}<button class="btn pri" type="button" data-a="close">닫기</button></div>`);
  if(can){$('#medit').onclick=()=>meetingModal(m);$('#mdel').onclick=()=>ask('회의록을 삭제할까요?',()=>w(()=>S.db.doc('meetings/'+m.id).delete()))}
