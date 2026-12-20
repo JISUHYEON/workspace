@@ -306,13 +306,17 @@ const shrink=f=>new Promise(res=>{if(!/^image\/(jpeg|png|webp|heic|heif)/i.test(
   img.onload=()=>{const M=1600,s=Math.min(1,M/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>{if(!b){res(f);return}b.name=(f.name||'photo').replace(/\.\w+$/,'')+'.jpg';res(b.size<f.size||f.size>700*1024?b:f)},'image/jpeg',.82)};
   img.onerror=()=>{URL.revokeObjectURL(url);res(f)};img.src=url});
+const MAXF=5*1024*1024,CH=699*1024; /* CH is a multiple of 3 so base64 pieces join cleanly */
 const b64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(b)});
 const fsAssets={
-  upload:async f=>{const u=auth.currentUser;if(!u)throw new Error('signed out');const b=await shrink(f);if(b.size>700*1024){const e=new Error('too big');e.code='too-big';throw e}
-    const id=F.doc(F.collection(fs,'blobs')).id,type=b.type||f.type||'application/octet-stream',name=(b.name||f.name||'file').slice(0,120);
-    await F.setDoc(F.doc(fs,'blobs/'+id),{data:await b64(b),type,name,size:b.size,by:u.uid,at:Date.now()});return{id,url:'fsblob:'+id,sizeBytes:b.size,contentType:type}},
-  delete:async id=>{await F.deleteDoc(F.doc(fs,'blobs/'+id))}};
-const getBlob=async id=>{const s=await F.getDoc(F.doc(fs,'blobs/'+id));return s.exists()?s.data():null};
+  upload:async f=>{const u=auth.currentUser;if(!u)throw new Error('signed out');const b=await shrink(f);if(b.size>MAXF){const e=new Error('too big');e.code='too-big';throw e}
+    const id=F.doc(F.collection(fs,'blobs')).id,type=b.type||f.type||'application/octet-stream',name=(b.name||f.name||'file').slice(0,120),n=Math.max(1,Math.ceil(b.size/CH)),at=Date.now();
+    for(let i=1;i<n;i++)await F.setDoc(F.doc(fs,'blobs/'+id+'_'+i),{data:await b64(b.slice(i*CH,(i+1)*CH)),part:i,by:u.uid,at});
+    await F.setDoc(F.doc(fs,'blobs/'+id),{data:await b64(n>1?b.slice(0,CH):b),parts:n,type,name,size:b.size,by:u.uid,at});return{id,url:'fsblob:'+id,sizeBytes:b.size,contentType:type}},
+  delete:async id=>{const s=await F.getDoc(F.doc(fs,'blobs/'+id)),n=s.exists()?(s.data().parts||1):1;for(let i=1;i<n;i++)await F.deleteDoc(F.doc(fs,'blobs/'+id+'_'+i)).catch(()=>{});await F.deleteDoc(F.doc(fs,'blobs/'+id))}};
+const getBlob=async id=>{const s=await F.getDoc(F.doc(fs,'blobs/'+id));if(!s.exists())return null;const d=s.data(),n=d.parts||1;if(n<2)return d;
+  const rest=await Promise.all(Array.from({length:n-1},(_,i)=>F.getDoc(F.doc(fs,'blobs/'+id+'_'+(i+1)))));if(rest.some(r=>!r.exists()))return null;
+  return{...d,data:d.data+rest.map(r=>r.data().data).join('')}};
 const user=await new Promise(res=>{const off=A.onAuthStateChanged(auth,u=>{off();res(u)})});
 ready({db,assets:assets||fsAssets,getBlob,user:user?{uid:user.uid,email:user.email}:null,isOwner:user?isOwner(user.email):false,
   signIn:(e,p)=>A.signInWithEmailAndPassword(auth,e,p),
@@ -419,7 +423,7 @@ function setupEditors(root){
   tb.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();tagPick(li.dataset.pid)}});ed.addEventListener('keyup',save);ed.addEventListener('mouseup',save);ed.addEventListener('blur',save);
   const up=async files=>{for(const f of files){toast(`${f.name} 올리는 중…`);try{const r=await S.assets.upload(f);const u=r.url;
    const bm=BLOBRE.exec(u);ins((r.contentType||f.type||'').startsWith('image/')&&!/svg/.test(r.contentType||'')?mImg(u,f.name)+'<br>':(bm?`<a class="att" href="#" data-blob="${bm[1]}" data-name="${esc(f.name)}">${esc(f.name)}</a>&nbsp;`:`<a class="att" href="${u}">${esc(f.name)}</a>&nbsp;`));toast(`${f.name} 첨부했어요`)}
-   catch(e){console.warn(e);toast(e?.code==='too-big'?`${f.name}: 700KB가 넘어서 첨부할 수 없어요. 큰 파일은 링크로 공유해 주세요`:`${f.name}: 첨부하지 못했어요`)}}};
+   catch(e){console.warn(e);toast(e?.code==='too-big'?`${f.name}: 5MB가 넘어서 첨부할 수 없어요. 큰 파일은 링크로 공유해 주세요`:`${f.name}: 첨부하지 못했어요`)}}};
   ed.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length&&S.assets){e.preventDefault();save();up(fs);return}
    const h=e.clipboardData?.getData('text/html');if(h){e.preventDefault();document.execCommand('insertHTML',false,clean(h));sync()}});
   ed.addEventListener('drop',e=>{const fs=[...(e.dataTransfer?.files||[])];if(fs.length&&S.assets){e.preventDefault();save();up(fs)}});
@@ -710,7 +714,7 @@ function fileLi(f){const u=safeUrl(f.url),p=projOf(f.projectId);const ext=f.kind
 function filesView(){
  const l=S.files.filter(f=>visProj(f.projectId)&&byF(f)).sort((a,b)=>(b.at||0)-(a.at||0));
  return `<div class="head"><div><h1>자료실</h1><p class="mut" style="margin:6px 0 0">파일을 올리거나 구글 드라이브 같은 링크를 공유하세요.</p></div><div class="row">${projFilter()}<button class="btn" data-a="newLink">+ 링크</button>${S.assets?`<label class="btn pri" style="display:inline-flex;align-items:center">+ 파일 올리기<input type="file" id="upl" multiple hidden></label>`:''}</div></div>
-<p class="mut sm-t">사진은 자동으로 줄여서 올라가요. 다른 파일은 700KB까지 올릴 수 있고, 큰 파일은 구글 드라이브 같은 링크로 공유해 주세요.</p>
+<p class="mut sm-t">사진은 자동으로 줄여서 올라가요. PDF 같은 다른 파일은 5MB까지 올릴 수 있고, 큰 파일은 구글 드라이브 같은 링크로 공유해 주세요.</p>
 ${l.length?`<section class="card"><ul class="list">${l.map(fileLi).join('')}</ul></section>`:'<div class="empty">올린 자료가 없어요.</div>'}`;
 }
 
@@ -990,7 +994,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
 async function upload(fs){
  for(const f of fs){toast(`${f.name} 올리는 중…`);try{const r=await S.assets.upload(f);const id=nid('f');
   await S.db.doc('files/'+id).set({kind:'file',name:f.name,assetId:r.id,url:r.url,size:r.sizeBytes||f.size,type:r.contentType||f.type,projectId:S.fProj&&S.fProj!=='__none'?S.fProj:'',by:S.me,at:Date.now()});const pj=S.fProj&&S.fProj!=='__none'?S.fProj:'';notify(projMembers(pj),'file',`${nameOf(S.me)}님이 자료를 올렸어요: ${f.name}`,pj?'project-'+pj:'files');toast(`${f.name} 올렸어요`)}
-  catch(e){console.warn(e);toast(e?.code==='too-big'?`${f.name}: 700KB가 넘어서 올릴 수 없어요. 큰 파일은 링크로 공유해 주세요`:`${f.name}: 올리지 못했어요`)}}
+  catch(e){console.warn(e);toast(e?.code==='too-big'?`${f.name}: 5MB가 넘어서 올릴 수 없어요. 큰 파일은 링크로 공유해 주세요`:`${f.name}: 올리지 못했어요`)}}
 }
 window.addEventListener('hashchange',()=>{S.qaAs=[];if($('#ov').classList.contains('on'))closeModal();if(route().r==='chat')markRead();render();scrollTo(0,0)});
 
